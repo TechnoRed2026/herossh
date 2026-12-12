@@ -1105,7 +1105,7 @@ func (m *model) updateChip() string {
 
 // lockChip: clickable when the data is encrypted.
 func (m *model) lockChip() string {
-	if m.st.Encrypted() {
+	if m.st != nil && m.st.Encrypted() {
 		return fg(cCyan).Bold(true).Render(icon("lock") + " Click to lock")
 	}
 	return fg(cDim).Render(icon("unlock") + " not encrypted")
@@ -1567,7 +1567,7 @@ func (m *model) updateMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 		if m.locked {
 			return m, nil
 		}
-		if m.st.Encrypted() && msg.Y == m.lockY && msg.X >= m.lockX0 && msg.X < m.lockX1 {
+		if m.st != nil && m.st.Encrypted() && msg.Y == m.lockY && msg.X >= m.lockX0 && msg.X < m.lockX1 {
 			if m.mode != modeList {
 				m.setStatus(false, "go back to the session list (esc) to lock")
 				return m, nil
