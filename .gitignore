@@ -1,0 +1,9 @@
+# build output
+herossh
+herossh.exe
+*.test
+# editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
