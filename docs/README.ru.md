@@ -5,7 +5,7 @@
 **Быстрый SSH-менеджер для терминала со встроенным файловым менеджером SFTP / FTP.**
 Windows · Linux
 
-[English](README.md) · [فارسی](README.fa.md) · [简体中文](README.zh-CN.md) · **Русский**
+[English](../README.md) · [فارسی](README.fa.md) · [简体中文](README.zh-CN.md) · **Русский**
 
 </div>
 
@@ -35,12 +35,12 @@ Windows · Linux
 
 ```bash
 # Linux / macOS
-curl -fsSL https://raw.githubusercontent.com/TechnoRed2026/herossh/main/get.sh | bash
+curl -fsSL https://raw.githubusercontent.com/TechnoRed2026/herossh/main/scripts/get.sh | bash
 ```
 
 ```powershell
 # Windows (PowerShell)
-irm https://raw.githubusercontent.com/TechnoRed2026/herossh/main/get.ps1 | iex
+irm https://raw.githubusercontent.com/TechnoRed2026/herossh/main/scripts/get.ps1 | iex
 ```
 
 ### Из клона
@@ -50,16 +50,16 @@ git clone https://github.com/TechnoRed2026/herossh.git
 cd herossh
 
 # Linux
-./install.sh            # устанавливает в ~/.local/bin (--system – в /usr/local/bin)
+./scripts/install.sh            # устанавливает в ~/.local/bin (--system – в /usr/local/bin)
 
 # Windows
-install.bat
+scripts\install.bat
 
 # или собрать вручную
 go build -trimpath -ldflags "-s -w" -o herossh .
 ```
 
-Для значков используйте [Nerd Font](https://www.nerdfonts.com/) (в Windows поможет `install-font.ps1`) или запускайте с `--no-icons`.
+Для значков используйте [Nerd Font](https://www.nerdfonts.com/) (в Windows поможет `scripts/install-font.ps1`) или запускайте с `--no-icons`.
 
 ## Обновление
 

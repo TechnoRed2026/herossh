@@ -5,7 +5,7 @@
 **A fast terminal SSH manager with a built-in SFTP / FTP file manager.**
 Windows · Linux
 
-**English** · [فارسی](README.fa.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md)
+**English** · [فارسی](docs/README.fa.md) · [简体中文](docs/README.zh-CN.md) · [Русский](docs/README.ru.md)
 
 </div>
 
@@ -35,12 +35,12 @@ Needs `git` and [Go](https://go.dev/dl/) (the version in `go.mod`). The script k
 
 ```bash
 # Linux / macOS
-curl -fsSL https://raw.githubusercontent.com/TechnoRed2026/herossh/main/get.sh | bash
+curl -fsSL https://raw.githubusercontent.com/TechnoRed2026/herossh/main/scripts/get.sh | bash
 ```
 
 ```powershell
 # Windows (PowerShell)
-irm https://raw.githubusercontent.com/TechnoRed2026/herossh/main/get.ps1 | iex
+irm https://raw.githubusercontent.com/TechnoRed2026/herossh/main/scripts/get.ps1 | iex
 ```
 
 ### From a clone
@@ -50,10 +50,10 @@ git clone https://github.com/TechnoRed2026/herossh.git
 cd herossh
 
 # Linux
-./install.sh            # installs to ~/.local/bin   (--system for /usr/local/bin)
+./scripts/install.sh            # installs to ~/.local/bin   (--system for /usr/local/bin)
 
 # Windows
-install.bat
+scripts\install.bat
 ```
 
 Or build by hand:
@@ -62,7 +62,7 @@ Or build by hand:
 go build -trimpath -ldflags "-s -w" -o herossh .
 ```
 
-For the icons, use a [Nerd Font](https://www.nerdfonts.com/) (`install-font.ps1` helps on Windows), or run with `--no-icons`.
+For the icons, use a [Nerd Font](https://www.nerdfonts.com/) (`scripts/install-font.ps1` helps on Windows), or run with `--no-icons`.
 
 ## Update
 

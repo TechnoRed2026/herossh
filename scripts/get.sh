@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # HeroSSH one-line installer / updater (Linux, macOS)
 #
-#   install:  curl -fsSL https://raw.githubusercontent.com/TechnoRed2026/herossh/main/get.sh | bash
+#   install:  curl -fsSL https://raw.githubusercontent.com/TechnoRed2026/herossh/main/scripts/get.sh | bash
 #   update:   herossh update        (or run the same line again)
 #
 # It keeps a clone of the source in ~/.local/share/herossh/src and builds from it, so it needs
@@ -21,13 +21,13 @@ main() {
   local in=/dev/null
   { : </dev/tty; } 2>/dev/null && in=/dev/tty
 
-  if [ -f "$src/update.sh" ]; then
+  if [ -f "$src/scripts/update.sh" ]; then
     p "[*]" "found $src - updating"
-    exec bash "$src/update.sh" "$@" <"$in"
+    exec bash "$src/scripts/update.sh" "$@" <"$in"
   fi
   p "[*]" "cloning $repo"
   mkdir -p "$(dirname "$src")"
   git clone --depth 1 "$repo" "$src"
-  exec bash "$src/install.sh" "$@" <"$in"
+  exec bash "$src/scripts/install.sh" "$@" <"$in"
 }
 main "$@"

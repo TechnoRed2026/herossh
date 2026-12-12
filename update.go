@@ -8,11 +8,11 @@ import (
 	"runtime"
 )
 
-// `herossh update [--deps]` runs update.sh / update.bat from the source folder that the one-line
-// installer (get.sh / get.ps1) cloned: git pull, rebuild, replace the installed binary.
+// `herossh update [--deps]` runs scripts/update.sh / scripts/update.bat from the source folder that the one-line
+// installer (scripts/get.sh / scripts/get.ps1) cloned: git pull, rebuild, replace the installed binary.
 
-const oneLiner = "curl -fsSL https://raw.githubusercontent.com/TechnoRed2026/herossh/main/get.sh | bash"
-const oneLinerWin = "irm https://raw.githubusercontent.com/TechnoRed2026/herossh/main/get.ps1 | iex"
+const oneLiner = "curl -fsSL https://raw.githubusercontent.com/TechnoRed2026/herossh/main/scripts/get.sh | bash"
+const oneLinerWin = "irm https://raw.githubusercontent.com/TechnoRed2026/herossh/main/scripts/get.ps1 | iex"
 
 // srcDir is where the source lives: $HEROSSH_SRC, else the installer's default folder.
 func srcDir() string {
@@ -40,7 +40,7 @@ func runUpdate(args []string) error {
 	if runtime.GOOS == "windows" {
 		name, cmd = "update.bat", "cmd"
 	}
-	script := filepath.Join(dir, name)
+	script := filepath.Join(dir, "scripts", name)
 	if _, err := os.Stat(script); err != nil {
 		hint := oneLiner
 		if runtime.GOOS == "windows" {

@@ -1,6 +1,6 @@
 # HeroSSH one-line installer / updater (Windows PowerShell)
 #
-#   install:  irm https://raw.githubusercontent.com/TechnoRed2026/herossh/main/get.ps1 | iex
+#   install:  irm https://raw.githubusercontent.com/TechnoRed2026/herossh/main/scripts/get.ps1 | iex
 #   update:   herossh update        (or run the same line again)
 #
 # Keeps a clone of the source in %LOCALAPPDATA%\HeroSSH\src and builds from it, so it needs git and Go.
@@ -17,15 +17,15 @@ function Install-HeroSSH {
       return
     }
   }
-  if (Test-Path (Join-Path $src 'update.bat')) {
+  if (Test-Path (Join-Path $src 'scripts\update.bat')) {
     Write-Host "  [*] found $src - updating"
-    & cmd.exe /c "`"$(Join-Path $src 'update.bat')`""
+    & cmd.exe /c "`"$(Join-Path $src 'scripts\update.bat')`""
   } else {
     Write-Host "  [*] cloning $repo"
     New-Item -ItemType Directory -Force -Path (Split-Path $src) | Out-Null
     git clone --depth 1 $repo $src
     if ($LASTEXITCODE -ne 0) { Write-Host '  [x] git clone failed' -ForegroundColor Red; return }
-    & cmd.exe /c "`"$(Join-Path $src 'install.bat')`""
+    & cmd.exe /c "`"$(Join-Path $src 'scripts\install.bat')`""
   }
 }
 Install-HeroSSH

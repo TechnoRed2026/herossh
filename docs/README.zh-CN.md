@@ -5,7 +5,7 @@
 **快速的终端 SSH 管理器，内置 SFTP / FTP 文件管理器。**
 Windows · Linux
 
-[English](README.md) · [فارسی](README.fa.md) · **简体中文** · [Русский](README.ru.md)
+[English](../README.md) · [فارسی](README.fa.md) · **简体中文** · [Русский](README.ru.md)
 
 </div>
 
@@ -35,12 +35,12 @@ Windows · Linux
 
 ```bash
 # Linux / macOS
-curl -fsSL https://raw.githubusercontent.com/TechnoRed2026/herossh/main/get.sh | bash
+curl -fsSL https://raw.githubusercontent.com/TechnoRed2026/herossh/main/scripts/get.sh | bash
 ```
 
 ```powershell
 # Windows (PowerShell)
-irm https://raw.githubusercontent.com/TechnoRed2026/herossh/main/get.ps1 | iex
+irm https://raw.githubusercontent.com/TechnoRed2026/herossh/main/scripts/get.ps1 | iex
 ```
 
 ### 从克隆安装
@@ -50,16 +50,16 @@ git clone https://github.com/TechnoRed2026/herossh.git
 cd herossh
 
 # Linux
-./install.sh            # 安装到 ~/.local/bin（--system 安装到 /usr/local/bin）
+./scripts/install.sh            # 安装到 ~/.local/bin（--system 安装到 /usr/local/bin）
 
 # Windows
-install.bat
+scripts\install.bat
 
 # 或手动构建
 go build -trimpath -ldflags "-s -w" -o herossh .
 ```
 
-要显示图标，请使用 [Nerd Font](https://www.nerdfonts.com/)（Windows 上可用 `install-font.ps1` 安装），或使用 `--no-icons` 运行。
+要显示图标，请使用 [Nerd Font](https://www.nerdfonts.com/)（Windows 上可用 `scripts/install-font.ps1` 安装），或使用 `--no-icons` 运行。
 
 ## 更新
 

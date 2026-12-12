@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# HeroSSH updater (Linux). Usage: ./update.sh [--deps]
+# HeroSSH updater (Linux). Usage: ./scripts/update.sh [--deps]
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 p(){ printf '  \033[38;2;255;78;205m%s\033[0m %s\n' "$1" "$2"; }
 
 echo; p "██" "HeroSSH updater"

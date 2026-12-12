@@ -7,7 +7,7 @@
 **یک مدیر سریع SSH در ترمینال، همراه با مدیر فایل SFTP / FTP داخلی.**
 ویندوز · لینوکس
 
-[English](README.md) · **فارسی** · [简体中文](README.zh-CN.md) · [Русский](README.ru.md)
+[English](../README.md) · **فارسی** · [简体中文](README.zh-CN.md) · [Русский](README.ru.md)
 
 </div>
 
@@ -39,12 +39,12 @@
 
 ```bash
 # Linux / macOS
-curl -fsSL https://raw.githubusercontent.com/TechnoRed2026/herossh/main/get.sh | bash
+curl -fsSL https://raw.githubusercontent.com/TechnoRed2026/herossh/main/scripts/get.sh | bash
 ```
 
 ```powershell
 # Windows (PowerShell)
-irm https://raw.githubusercontent.com/TechnoRed2026/herossh/main/get.ps1 | iex
+irm https://raw.githubusercontent.com/TechnoRed2026/herossh/main/scripts/get.ps1 | iex
 ```
 
 <div dir="rtl" align="right">
@@ -58,10 +58,10 @@ git clone https://github.com/TechnoRed2026/herossh.git
 cd herossh
 
 # Linux
-./install.sh            # ~/.local/bin   (--system for /usr/local/bin)
+./scripts/install.sh            # ~/.local/bin   (--system for /usr/local/bin)
 
 # Windows
-install.bat
+scripts\install.bat
 
 # or build by hand
 go build -trimpath -ldflags "-s -w" -o herossh .
@@ -69,7 +69,7 @@ go build -trimpath -ldflags "-s -w" -o herossh .
 
 <div dir="rtl" align="right">
 
-برای نمایش آیکون‌ها از یک [Nerd Font](https://www.nerdfonts.com/) استفاده کنید (در ویندوز `install-font.ps1` کمک می‌کند) یا برنامه را با `--no-icons` اجرا کنید.
+برای نمایش آیکون‌ها از یک [Nerd Font](https://www.nerdfonts.com/) استفاده کنید (در ویندوز `scripts/install-font.ps1` کمک می‌کند) یا برنامه را با `--no-icons` اجرا کنید.
 
 ## به‌روزرسانی
 
