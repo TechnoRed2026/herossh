@@ -37,6 +37,14 @@ var nerdFonts = []nerdFont{
 	{"VictorMono", "VictorMono", "Victor Mono"},
 	{"GeistMono", "GeistMono", "Geist Mono"},
 	{"SourceCodePro", "SauceCodePro", "Source Code Pro"},
+	{"0xProto", "0xProto", "0xProto"},
+	{"CommitMono", "CommitMono", "Commit Mono"},
+	{"Inconsolata", "Inconsolata", "Inconsolata"},
+	{"IBMPlexMono", "BlexMono", "IBM Plex Mono"},
+	{"SpaceMono", "SpaceMono", "Space Mono"},
+	{"Mononoki", "Mononoki", "Mononoki"},
+	{"FantasqueSansMono", "FantasqueSansM", "Fantasque Sans Mono"},
+	{"DejaVuSansMono", "DejaVuSansM", "DejaVu Sans Mono"},
 }
 
 var fontBaseURL = "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/"

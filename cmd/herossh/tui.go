@@ -316,38 +316,39 @@ type sessionDoneMsg struct {
 }
 
 type model struct {
-	st       *Store
-	w, h     int
-	mode     mode
-	cursor   int
-	offset   int
-	view     []int
-	search   textinput.Model
-	form     *form
-	imp      *importer
-	status   string
-	statusOK bool
-	shift    float64
-	sysProxy proxySpec
-	set      Settings
-	setSel   int
-	setCat   int
-	fm       *fileMgr
-	pwStage  int
-	pwFirst  string
-	tabX     [][2]int
-	tabOX    int
-	tabY     int
-	fonts    []string
-	fontCur  int
-	fontOld  string
-	themeCur int
-	themeOld string
-	hit      hitBox
-	setEdit  bool
-	setIn    textinput.Model
-	lastClk  time.Time
-	lastIdx  int
+	st        *Store
+	w, h      int
+	mode      mode
+	cursor    int
+	offset    int
+	view      []int
+	search    textinput.Model
+	form      *form
+	imp       *importer
+	status    string
+	statusOK  bool
+	shift     float64
+	sysProxy  proxySpec
+	set       Settings
+	setSel    int
+	setCat    int
+	fm        *fileMgr
+	pwStage   int
+	pwFirst   string
+	tabX      [][2]int
+	tabOX     int
+	tabY      int
+	fonts     []string
+	fontCur   int
+	fontOld   string
+	themeCur  int
+	themeOld  string
+	themeSess bool // the theme picker edits the SESSION theme (windows), not the manager's
+	hit       hitBox
+	setEdit   bool
+	setIn     textinput.Model
+	lastClk   time.Time
+	lastIdx   int
 
 	frame  int // animation frame counter
 	fx     int // current random effect
@@ -1526,15 +1527,34 @@ func (m *model) recolor() {
 	}
 }
 
-func (m *model) openThemePicker() {
-	m.themeOld = m.set.Theme
+func (m *model) openThemePicker(sess bool) {
+	m.themeSess = sess
+	m.themeOld = m.themeName()
 	m.themeCur = 0
 	for i, th := range themes {
-		if strings.EqualFold(th.Name, m.set.Theme) {
+		if strings.EqualFold(th.Name, m.themeOld) {
 			m.themeCur = i
 		}
 	}
 	m.mode = modeTheme
+}
+
+func (m *model) themeName() string {
+	if m.themeSess {
+		return m.set.SessTheme
+	}
+	return m.set.Theme
+}
+
+// pickTheme previews a theme: the manager recolours live, a session theme only changes the setting
+// (the preview box in the dialog shows it).
+func (m *model) pickTheme(name string) {
+	if m.themeSess {
+		m.set.SessTheme = name
+		return
+	}
+	m.set.Theme = name
+	m.recolor()
 }
 
 func (m *model) updateTheme(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
@@ -1557,15 +1577,13 @@ func (m *model) updateTheme(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.applySettings()
 		return m, nil
 	case "esc", "q":
-		m.set.Theme = m.themeOld
-		m.recolor()
+		m.pickTheme(m.themeOld)
 		m.mode = modeSettings
 		return m, nil
 	default:
 		return m, nil
 	}
-	m.set.Theme = themes[m.themeCur].Name
-	m.recolor() // live preview
+	m.pickTheme(themes[m.themeCur].Name)
 	return m, nil
 }
 
@@ -1573,7 +1591,7 @@ func (m *model) viewTheme(h int) string {
 	rows := max(5, min(len(themes), h-8))
 	start := max(0, min(m.themeCur-rows/2, len(themes)-rows))
 	var left []string
-	left = append(left, gradient(icon("tag")+"  THEMES", m.shift, true, cPink, cViolet, cCyan), "")
+	left = append(left, gradient(icon("tag")+"  "+map[bool]string{true: "SESSION THEMES", false: "THEMES"}[m.themeSess], m.shift, true, cPink, cViolet, cCyan), "")
 	for i := start; i < start+rows && i < len(themes); i++ {
 		th := themes[i]
 		sw := ""
@@ -1693,8 +1711,7 @@ func (m *model) mouseDialog(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 			return key("enter")
 		}
 		m.themeCur = i
-		m.set.Theme = themes[i].Name
-		m.recolor()
+		m.pickTheme(themes[i].Name)
 		return m, nil
 	}
 	if m.setEdit {

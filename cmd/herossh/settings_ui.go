@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
@@ -44,6 +45,11 @@ type release struct {
 
 // newest first
 var changelog = []release{
+	{"1.0.12", "2026-12-12", "session theme picker, more fonts", []string{
+		"+ Session theme has its own picker: press ⏎ on it in Settings to browse every theme with a live preview",
+		"+ Font list grows to 40+ coding fonts; ones that are not installed are marked and dimmed",
+		"+ herossh font can install 8 more Nerd Fonts (0xProto, CommitMono, Inconsolata, IBM Plex Mono, Space Mono, Mononoki ...)",
+	}},
 	{"1.0.11", "2026-12-12", "clearer changelog", []string{
 		"~ Settings > Changelog groups every release into New / Improved / Fixed / Removed with Nerd Font icons",
 		"~ Each release shows its date and a count per kind of change at the top",
@@ -460,10 +466,21 @@ func (m *model) step(id string, d int) {
 	}
 }
 
+// fontCatalog: well-known coding fonts; the Nerd Font versions carry the icons. Fonts that are not
+// installed stay selectable (the window falls back to the next family) but are shown dimmed.
+var fontCatalog = []string{defaultFont, "JetBrains Mono", "CaskaydiaCove Nerd Font", "Cascadia Code", "Cascadia Mono",
+	"FiraCode Nerd Font", "Fira Code", "Fira Mono", "Hack Nerd Font", "Hack", "MesloLGS NF", "Meslo LG M Nerd Font",
+	"IosevkaTerm Nerd Font", "Iosevka", "SauceCodePro Nerd Font", "Source Code Pro", "UbuntuMono Nerd Font", "Ubuntu Mono",
+	"DejaVuSansM Nerd Font", "DejaVu Sans Mono", "RobotoMono Nerd Font", "Roboto Mono", "VictorMono Nerd Font", "Victor Mono",
+	"GeistMono Nerd Font", "Geist Mono", "0xProto Nerd Font", "CommitMono Nerd Font", "Inconsolata Nerd Font", "Inconsolata",
+	"BlexMono Nerd Font", "IBM Plex Mono", "SpaceMono Nerd Font", "Space Mono", "Mononoki Nerd Font", "FantasqueSansM Nerd Font",
+	"Monaspace Neon", "Monaspace Argon", "Maple Mono NF", "Noto Sans Mono", "Anonymous Pro", "Droid Sans Mono", "Overpass Mono",
+	"Consolas", "Lucida Console", "Courier New"}
+
 func (m *model) fontChoices() []string {
 	if m.fonts == nil {
 		seen := map[string]bool{}
-		for _, f := range append([]string{defaultFont, "CaskaydiaCove Nerd Font", "Cascadia Mono", "Cascadia Code", "Consolas", "FiraCode Nerd Font", "Hack Nerd Font", "MesloLGS NF", "Meslo LG M Nerd Font", "IosevkaTerm Nerd Font", "SauceCodePro Nerd Font", "UbuntuMono Nerd Font", "DejaVuSansM Nerd Font", "RobotoMono Nerd Font", "VictorMono Nerd Font", "GeistMono Nerd Font", "Lucida Console", "Courier New"}, installedFonts()...) {
+		for _, f := range append(fontCatalog, installedFonts()...) {
 			if !seen[strings.ToLower(f)] {
 				seen[strings.ToLower(f)] = true
 				m.fonts = append(m.fonts, f)
@@ -585,8 +602,8 @@ func (m *model) updateSettings(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.step(it.id, 1)
 	case "enter":
 		switch {
-		case it.id == "theme":
-			m.openThemePicker()
+		case it.id == "theme" || it.id == "sesstheme":
+			m.openThemePicker(it.id == "sesstheme")
 		case it.id == "font":
 			m.openFontPicker()
 		case it.id == "encrypt" || it.id == "chpass":
@@ -708,7 +725,7 @@ func (m *model) infoLines() []string {
 		th := themeByName(m.set.SessTheme)
 		sw := func(c string) string { return lipgloss.NewStyle().Background(lipgloss.Color(c)).Render("   ") }
 		return []string{fg(cDim).Render("  ") + sw(th.BG) + sw(th.FG) + sw(th.Cursor) + sw(th.Selection),
-			d("colors of SSH session windows · ←→ to change"), d("independent from the manager theme")}
+			d("colors of SSH session windows · ←→ quick change · ⏎ opens the picker"), d("independent from the manager theme")}
 	case "theme":
 		th := themeByName(m.set.Theme)
 		sw := func(c string) string { return lipgloss.NewStyle().Background(lipgloss.Color(c)).Render("   ") }
@@ -824,6 +841,32 @@ func (m *model) viewSettings(h int) string {
 
 // ───────────── font picker ─────────────
 
+var (
+	haveFontsOnce sync.Once
+	haveFonts     map[string]bool
+)
+
+// fontInstalled: is this family installed? Unknown (true) where the OS gives no list.
+func fontInstalled(name string) bool {
+	haveFontsOnce.Do(func() {
+		haveFonts = map[string]bool{}
+		for _, n := range installedFontNames() {
+			haveFonts[normFont(n)] = true
+		}
+	})
+	if len(haveFonts) == 0 {
+		return true
+	}
+	n := normFont(name)
+	alt := strings.Replace(n, "nerdfont", "nf", 1) // Windows lists some as "... NF Regular"
+	for k := range haveFonts {
+		if strings.Contains(k, n) || strings.Contains(k, alt) {
+			return true
+		}
+	}
+	return false
+}
+
 func (m *model) openFontPicker() {
 	m.fontOld = m.set.FontFamily
 	m.fontCur = 0
@@ -877,6 +920,9 @@ func (m *model) viewFont(h int) string {
 		tick := "  "
 		if i < len(l) && strings.EqualFold(l[i], m.set.FontFamily) {
 			tick = fg(cGreen).Render("✓ ")
+		}
+		if i < len(l) && !fontInstalled(l[i]) {
+			name += "  (not installed)"
 		}
 		if i == m.fontCur {
 			lines = append(lines, fg(cPink).Render("❯ ")+tick+fg(cText).Bold(true).Render(name))
