@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/hex"
 	"fmt"
 	"math"
 	"math/rand/v2"
@@ -316,39 +317,44 @@ type sessionDoneMsg struct {
 }
 
 type model struct {
-	st        *Store
-	w, h      int
-	mode      mode
-	cursor    int
-	offset    int
-	view      []int
-	search    textinput.Model
-	form      *form
-	imp       *importer
-	status    string
-	statusOK  bool
-	shift     float64
-	sysProxy  proxySpec
-	set       Settings
-	setSel    int
-	setCat    int
-	fm        *fileMgr
-	pwStage   int
-	pwFirst   string
-	tabX      [][2]int
-	tabOX     int
-	tabY      int
-	fonts     []string
-	fontCur   int
-	fontOld   string
-	themeCur  int
-	themeOld  string
-	themeSess bool // the theme picker edits the SESSION theme (windows), not the manager's
-	hit       hitBox
-	setEdit   bool
-	setIn     textinput.Model
-	lastClk   time.Time
-	lastIdx   int
+	st                    *Store
+	w, h                  int
+	mode                  mode
+	cursor                int
+	offset                int
+	view                  []int
+	search                textinput.Model
+	form                  *form
+	imp                   *importer
+	status                string
+	statusOK              bool
+	shift                 float64
+	sysProxy              proxySpec
+	set                   Settings
+	setSel                int
+	setCat                int
+	fm                    *fileMgr
+	pwStage               int
+	pwFirst               string
+	tabX                  [][2]int
+	tabOX                 int
+	tabY                  int
+	fonts                 []string
+	fontCur               int
+	fontOld               string
+	themeCur              int
+	themeOld              string
+	updState              int // updChecking / updCurrent / updAvailable / updUnknown
+	locked                bool
+	lockIn                textinput.Model
+	lockErr               string
+	lockX0, lockX1, lockY int  // where the header's Lock chip was drawn
+	themeSess             bool // the theme picker edits the SESSION theme (windows), not the manager's
+	hit                   hitBox
+	setEdit               bool
+	setIn                 textinput.Model
+	lastClk               time.Time
+	lastIdx               int
 
 	frame  int // animation frame counter
 	fx     int // current random effect
@@ -405,7 +411,11 @@ func (m *model) nextTick() tea.Cmd {
 	return tea.Tick(d, func(t time.Time) tea.Msg { return tickMsg(t) })
 }
 
-func (m *model) Init() tea.Cmd { return m.nextTick() }
+func (m *model) Init() tea.Cmd {
+	return tea.Batch(m.nextTick(), func() tea.Msg { return updateInfoMsg(checkForUpdate(build)) })
+}
+
+type updateInfoMsg int
 
 func (m *model) refilter() {
 	q := strings.ToLower(strings.TrimSpace(m.search.Value()))
@@ -517,6 +527,9 @@ func (m *model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height
 		return m, nil
+	case updateInfoMsg:
+		m.updState = int(msg)
+		return m, nil
 	case tickMsg:
 		return m.onTick(time.Time(msg))
 	case keysMsg: // keys the input filter held back (see dnd.go): replay in order
@@ -549,6 +562,13 @@ func (m *model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyMsg:
 		if msg.String() == "ctrl+c" {
 			return m, tea.Quit
+		}
+		if m.locked {
+			return m.updateLocked(msg)
+		}
+		if msg.String() == "ctrl+l" && m.mode == modeList {
+			m.lock()
+			return m, nil
 		}
 		if msg.Paste && (m.mode == modeList || m.mode == modeFiles && m.fm != nil && m.fm.prompt == "") {
 			// files dropped onto the window arrive as pasted paths (see dnd.go)
@@ -983,6 +1003,9 @@ func (m *model) runImport() (tea.Model, tea.Cmd) {
 
 func (m *model) View() string {
 	m.btns = m.btns[:0]
+	if m.locked {
+		return m.viewLocked()
+	}
 	header := m.viewHeader()
 	bodyH := max(6, m.h-m.hdrH-2) // the footer is always the last two rows
 	var body string
@@ -1036,12 +1059,16 @@ func (m *model) renderHeader() string {
 		return m.frame*2/3 - row*2
 	}
 	div := gradientLit(strings.Repeat("━", max(1, m.w)), -m.shift, false, m.litFn(m.w, 0), 1<<30, cViolet, cPink, cCyan, cViolet)
+	chips, lockOff := m.headerChips()
 	switch m.set.MgrLayout {
 	case "minimal":
 		return div
 	case "compact":
+		pre := " " + "HeroSSH" + "  v" + version + "  ·  " + icon(osIcon) + " " + runtime.GOOS + "  ·  "
 		t := " " + gradientLit("HeroSSH", m.shift, true, m.litFn(7, 0), reveal(0), cPink, cViolet, cCyan) +
-			fg(cDim).Render("  v"+version+"  ·  "+icon(osIcon)+" "+runtime.GOOS)
+			fg(cDim).Render("  v"+version+"  ·  "+icon(osIcon)+" "+runtime.GOOS+"  ·  ") + chips
+		m.lockY, m.lockX0 = 0, runewidth.StringWidth(pre)+lockOff
+		m.lockX1 = m.lockX0 + lipgloss.Width(m.lockChip())
 		return lipgloss.JoinVertical(lipgloss.Left, lipgloss.NewStyle().MaxWidth(max(1, m.w)).Render(t), div)
 	}
 	var ls []string
@@ -1054,10 +1081,106 @@ func (m *model) renderHeader() string {
 	}
 	tag := lipgloss.JoinVertical(lipgloss.Left,
 		fg(cText).Bold(true).Render("SSH Manager")+fg(cDim).Render("  v"+version+"  ·  "+icon(osIcon)+" "+runtime.GOOS),
-		bolt+" truecolor   "+fg(cDim).Render(icon("shield")+" socks4/5 · http · system   "+icon("key")+" keys · ppk · agent"))
+		bolt+" "+chips)
+	m.lockY = 2 // blank row, then the logo's second row
+	m.lockX0 = 2 + runewidth.StringWidth(logo[0]) + 4 + 2 + lockOff
+	m.lockX1 = m.lockX0 + lipgloss.Width(m.lockChip())
 	top := lipgloss.NewStyle().PaddingLeft(2).Render(
 		lipgloss.JoinHorizontal(lipgloss.Top, lipgloss.JoinVertical(lipgloss.Left, ls...), "    ", tag))
 	return lipgloss.JoinVertical(lipgloss.Left, "", top, div)
+}
+
+// updateChip: "up to date" / "update available" from the background GitHub check.
+func (m *model) updateChip() string {
+	switch m.updState {
+	case updCurrent:
+		return fg(cGreen).Render(icon("check") + " up to date")
+	case updAvailable:
+		return fg(cYellow).Bold(true).Render(icon("import")+" update available") + fg(cDim).Render(" · run: herossh update")
+	case updUnknown:
+		return fg(cDim).Render(icon("cross") + " update check unavailable")
+	}
+	return fg(cDim).Render(icon("clock") + " checking for updates…")
+}
+
+// lockChip: clickable when the data is encrypted.
+func (m *model) lockChip() string {
+	if m.st.Encrypted() {
+		return fg(cCyan).Bold(true).Render(icon("lock") + " Click to lock")
+	}
+	return fg(cDim).Render(icon("unlock") + " not encrypted")
+}
+
+// headerChips: the status line next to the logo and the x offset of the lock chip inside it.
+func (m *model) headerChips() (string, int) {
+	u := m.updateChip()
+	return u + fg(cDim).Render("   ·   ") + m.lockChip(), lipgloss.Width(u) + 7
+}
+
+// ───────────── lock screen ─────────────
+
+// lock wipes the sessions from memory and asks for the master password again.
+func (m *model) lock() {
+	if !m.st.Encrypted() {
+		return
+	}
+	m.st.Sessions, m.st.key, m.st.salt = nil, nil, nil
+	_ = os.Unsetenv(vaultEnv) // child windows must not inherit the key either
+	m.view, m.cursor = nil, 0
+	m.search.SetValue("")
+	m.lockIn = textinput.New()
+	m.lockIn.Prompt = ""
+	m.lockIn.EchoMode, m.lockIn.EchoCharacter = textinput.EchoPassword, '•'
+	m.lockIn.CharLimit = 256
+	m.lockIn.Focus()
+	m.lockErr, m.locked = "", true
+}
+
+func (m *model) updateLocked(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if msg.String() == "enter" {
+		pass := m.lockIn.Value()
+		data, err := os.ReadFile(m.st.path)
+		if err != nil || !isVault(data) {
+			m.lockErr = "cannot read the data file"
+			return m, nil
+		}
+		k := deriveKey(pass, vaultSalt(data))
+		if _, err := vaultOpen(k, data); err != nil {
+			m.lockIn.SetValue("")
+			m.lockErr = errWrongPass.Error()
+			return m, nil
+		}
+		_ = os.Setenv(vaultEnv, hex.EncodeToString(k))
+		st, err := LoadStore()
+		if err != nil {
+			m.lockErr = err.Error()
+			return m, nil
+		}
+		*m.st = *st
+		m.locked, m.lockErr = false, ""
+		m.lockIn.SetValue("")
+		m.refilter()
+		m.setStatus(true, "unlocked")
+		return m, nil
+	}
+	var cmd tea.Cmd
+	m.lockIn, cmd = m.lockIn.Update(msg)
+	return m, cmd
+}
+
+func (m *model) viewLocked() string {
+	in := lipgloss.NewStyle().Width(30).Render(m.lockIn.View())
+	lines := []string{
+		gradient(icon("lock")+"  HeroSSH is locked", m.shift, true, cPink, cViolet, cCyan), "",
+		fg(cDim).Render("master password"), fg(cText).Render("› ") + in,
+	}
+	if m.lockErr != "" {
+		lines = append(lines, "", fg(cRed).Render(icon("cross")+" "+m.lockErr))
+	}
+	lines = append(lines, "", fg(cDim).Render("⏎ unlock  ·  ctrl+c quit"))
+	box := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(lipgloss.Color(cViolet)).
+		Padding(1, 4).Render(strings.Join(lines, "\n"))
+	return lipgloss.Place(m.w, m.h, lipgloss.Center, lipgloss.Center, box)
 }
 
 func panel(w, h int, border string) lipgloss.Style {
@@ -1441,6 +1564,17 @@ func (m *model) updateMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft:
 		m.pressAt = time.Now()
+		if m.locked {
+			return m, nil
+		}
+		if m.st.Encrypted() && msg.Y == m.lockY && msg.X >= m.lockX0 && msg.X < m.lockX1 {
+			if m.mode != modeList {
+				m.setStatus(false, "go back to the session list (esc) to lock")
+				return m, nil
+			}
+			m.lock()
+			return m, nil
+		}
 		if msg.Y < m.hdrH { // click on the header: flash + ripple
 			m.fx, m.clickX = fxClick, msg.X
 			m.frame = m.frame/animPeriod*animPeriod + animDelay

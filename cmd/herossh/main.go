@@ -12,7 +12,7 @@ import (
 )
 
 var (
-	version = "1.0.12"
+	version = "1.0.13"
 	build   = "dev" // set by update scripts: -X main.build=...
 )
 
@@ -39,6 +39,7 @@ var icons = map[string][2]string{
 	"term":   {"\uf120", ">"},
 	"win":    {"\uf17a", "W"},
 	"linux":  {"\uf17c", "L"},
+	"unlock": {"\uf09c", "o"},
 	"plus":   {"\uf067", "+"},
 	"up":     {"\uf062", "^"},
 	"bug":    {"\uf188", "!"},

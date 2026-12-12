@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -188,4 +189,46 @@ func fontHint() {
 	if ok, _ := fontState(installedFontNames(), nerdFonts[0]); !ok {
 		warnf("JetBrains Mono Nerd Font is not installed - icons may show as boxes.  Fix:  herossh font")
 	}
+}
+
+// ───────────── "is there a newer version?" (shown in the manager's header) ─────────────
+
+const (
+	updChecking = iota
+	updCurrent
+	updAvailable
+	updUnknown // offline, rate limited, or a dev build without a commit id
+)
+
+var updateCheckURL = "https://api.github.com/repos/TechnoRed2026/herossh/commits/main"
+
+// checkForUpdate compares the commit this binary was built from with the tip of main on GitHub.
+func checkForUpdate(buildID string) int {
+	mine := commitOf("herossh " + buildID)
+	if mine == "" {
+		return updUnknown
+	}
+	req, err := http.NewRequest("GET", updateCheckURL, nil)
+	if err != nil {
+		return updUnknown
+	}
+	req.Header.Set("Accept", "application/vnd.github.sha") // the reply is just the commit hash
+	req.Header.Set("User-Agent", "herossh/"+version)
+	resp, err := (&http.Client{Timeout: 6 * time.Second}).Do(req)
+	if err != nil {
+		return updUnknown
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return updUnknown
+	}
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 128))
+	sha := strings.TrimSpace(string(b))
+	if len(sha) < 7 || strings.ContainsAny(sha, " \n{}\"") {
+		return updUnknown
+	}
+	if strings.HasPrefix(sha, mine) {
+		return updCurrent
+	}
+	return updAvailable
 }

@@ -45,6 +45,11 @@ type release struct {
 
 // newest first
 var changelog = []release{
+	{"1.0.13", "2026-12-12", "header: version, update status, lock", []string{
+		"+ The manager header shows whether an update is available (checked in the background against GitHub)",
+		"+ \"Click to lock\" (or ctrl+l): wipes the sessions from memory and asks for the master password again - shown when your data is encrypted",
+		"~ Removed the truecolor / proxy / keys tagline from the header",
+	}},
 	{"1.0.12", "2026-12-12", "session theme picker, more fonts", []string{
 		"+ Session theme has its own picker: press ⏎ on it in Settings to browse every theme with a live preview",
 		"+ Font list grows to 40+ coding fonts; ones that are not installed are marked and dimmed",
