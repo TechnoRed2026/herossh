@@ -32,7 +32,7 @@ Windows · Linux
 You need [Go](https://go.dev/dl/) (the version in `go.mod`).
 
 ```bash
-git clone https://github.com/<you>/herossh.git
+git clone https://github.com/TechnoRed2026/herossh.git
 cd herossh
 
 # Linux
