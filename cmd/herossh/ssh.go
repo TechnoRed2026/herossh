@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -130,10 +131,14 @@ func runSession(s *Session) error {
 		},
 	}
 
+	stop := spin(con, "connecting to "+s.Host)
+	t0 := time.Now()
 	conn, err := dialVia(px, target)
+	stop()
 	if err != nil {
 		return fmt.Errorf("dial %s via %s: %w", target, px.String(), err)
 	}
+	fmt.Fprintf(con, "%s%s%s reachable %s(%dms)%s\r\n", aGreen, icon("check"), aRst, aDim, time.Since(t0).Milliseconds(), aRst)
 	_ = conn.SetDeadline(time.Now().Add(3 * time.Minute)) // handshake + prompts
 	c, chans, reqs, err := ssh.NewClientConn(conn, target, cfg)
 	if err != nil {
@@ -544,4 +549,27 @@ func termSize() (int, int, error) {
 		return int(guiIO.cols.Load()), int(guiIO.rows.Load()), nil
 	}
 	return term.GetSize(int(os.Stdout.Fd()))
+}
+
+// spin shows a small busy indicator on the current line until the returned stop func is called;
+// the line is cleared again, so whatever prints next starts on a clean row.
+func spin(w io.Writer, label string) (stop func()) {
+	done, finished := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(finished)
+		t := time.NewTicker(80 * time.Millisecond)
+		defer t.Stop()
+		fmt.Fprint(w, "\x1b[?25l")
+		for i := 0; ; i++ {
+			fmt.Fprintf(w, "\r%s%s%s %s%s%s", aPink, spinner(i*4), aRst, aDim, label, aRst)
+			select {
+			case <-done:
+				fmt.Fprint(w, "\r\x1b[2K\x1b[?25h")
+				return
+			case <-t.C:
+			}
+		}
+	}()
+	var once sync.Once
+	return func() { once.Do(func() { close(done); <-finished }) }
 }

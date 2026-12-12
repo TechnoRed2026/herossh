@@ -267,6 +267,17 @@ func (m *model) litFn(width, row int) func(int) float64 {
 	}
 }
 
+// logoLit: the idle effects, plus one soft light sweep across the logo right after it has been drawn.
+func (m *model) logoLit(width, row int) func(int) float64 {
+	if m.animOn() && m.frame >= 30 && m.frame < animIntro-4 {
+		t := float64(m.frame-30) / float64(animIntro-34)
+		c := -8 + smooth(t)*(float64(width)+16) - float64(row)*3
+		env := math.Sin(math.Min(1, t) * math.Pi) // fades in and out with the sweep
+		return func(i int) float64 { return bell(float64(i)-c, 7) * 0.65 * math.Max(env, 0.35) }
+	}
+	return m.litFn(width, row)
+}
+
 func newInput(ph string) textinput.Model {
 	ti := textinput.New()
 	ti.Prompt = ""
@@ -1060,6 +1071,14 @@ func (m *model) renderHeader() string {
 	}
 	div := gradientLit(strings.Repeat("━", max(1, m.w)), -m.shift, false, m.litFn(m.w, 0), 1<<30, cViolet, cPink, cCyan, cViolet)
 	chips, lockOff := m.headerChips()
+	// start-up: the tagline and the status chips fade in after the logo has been drawn
+	fade := func(f float64, s string) string {
+		if f >= 1 || !m.animOn() {
+			return s
+		}
+		return lipgloss.NewStyle().Foreground(lipgloss.Color(mixHex(cBG, cDim, f))).Render(stripANSI(s))
+	}
+	introIn := func(from, to int) float64 { return smooth(float64(m.frame-from) / float64(to-from)) }
 	switch m.set.MgrLayout {
 	case "minimal":
 		return div
@@ -1073,15 +1092,15 @@ func (m *model) renderHeader() string {
 	}
 	var ls []string
 	for i, l := range logo {
-		ls = append(ls, gradientLit(l, m.shift+float64(i)*0.06, true, m.litFn(runewidth.StringWidth(l), i), reveal(i), cPink, cViolet, cCyan))
+		ls = append(ls, gradientLit(l, m.shift+float64(i)*0.06, true, m.logoLit(runewidth.StringWidth(l), i), reveal(i), cPink, cViolet, cCyan))
 	}
 	bolt := fg(cDim).Render(icon("bolt"))
 	if m.fxActive() { // the bolt flashes while an effect runs
 		bolt = fg("#ffffff").Bold(true).Render(icon("bolt"))
 	}
 	tag := lipgloss.JoinVertical(lipgloss.Left,
-		fg(cText).Bold(true).Render("SSH Manager")+fg(cDim).Render("  v"+version+"  ·  "+icon(osIcon)+" "+runtime.GOOS),
-		bolt+" "+chips)
+		fade(introIn(34, 58), fg(cText).Bold(true).Render("SSH Manager")+fg(cDim).Render("  v"+version+"  ·  "+icon(osIcon)+" "+runtime.GOOS)),
+		fade(introIn(52, 80), bolt+" "+chips))
 	m.lockY = 2 // blank row, then the logo's second row
 	m.lockX0 = 2 + runewidth.StringWidth(logo[0]) + 4 + 2 + lockOff
 	m.lockX1 = m.lockX0 + lipgloss.Width(m.lockChip())
@@ -1237,7 +1256,7 @@ func (m *model) renderRow(s Session, sel, hov bool, fade float64, w int) string 
 	st := func(c string) lipgloss.Style {
 		x := fg(c)
 		if sel {
-			x = x.Background(lipgloss.Color(cSelBg)).Bold(true)
+			x = x.Background(lipgloss.Color(mixHex(cBG, cSelBg, m.trl.grown()))).Bold(true)
 		} else if hov {
 			x = x.Background(lipgloss.Color(mixHex(cBG, cSelBg, 0.6)))
 		} else if fade > 0.02 { // the highlight is still fading out of this row

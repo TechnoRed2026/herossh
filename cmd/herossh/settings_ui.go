@@ -45,6 +45,12 @@ type release struct {
 
 // newest first
 var changelog = []release{
+	{"1.0.14", "2026-12-12", "smoother animations", []string{
+		"~ Start-up: a soft light sweeps over the logo, then the tagline and status chips fade in",
+		"~ Selection in the session list glides in instead of snapping (the old row still fades out)",
+		"+ Connecting shows a spinner, then \"reachable (123ms)\" - in the terminal and in the session window",
+		"~ All of it follows Settings > Animations (off = static)",
+	}},
 	{"1.0.13", "2026-12-12", "header: version, update status, lock", []string{
 		"+ The manager header shows whether an update is available (checked in the background against GitHub)",
 		"+ \"Click to lock\" (or ctrl+l): wipes the sessions from memory and asks for the master password again - shown when your data is encrypted",

@@ -80,3 +80,27 @@ func TestSpinnerCycles(t *testing.T) {
 		t.Errorf("spinner shows %d distinct frames", len(seen))
 	}
 }
+
+func TestTrailRiseGlidesIn(t *testing.T) {
+	var tr trail
+	tr.reset(0)
+	if tr.grown() != 1 || tr.active() {
+		t.Fatal("a fresh trail is settled")
+	}
+	tr.note(1) // cursor moves
+	g0 := tr.grown()
+	if g0 >= 0.5 || !tr.active() {
+		t.Fatalf("new row must start faint: %v", g0)
+	}
+	tr.decay(0.05)
+	g1 := tr.grown()
+	if g1 <= g0 {
+		t.Fatal("highlight must grow")
+	}
+	for i := 0; i < 20; i++ {
+		tr.decay(0.05)
+	}
+	if tr.grown() < 0.999 || tr.active() {
+		t.Fatalf("must settle: %v active=%v", tr.grown(), tr.active())
+	}
+}
