@@ -12,7 +12,7 @@ import (
 )
 
 var (
-	version = "1.0.10"
+	version = "1.0.11"
 	build   = "dev" // set by update scripts: -X main.build=...
 )
 
@@ -39,6 +39,12 @@ var icons = map[string][2]string{
 	"term":   {"\uf120", ">"},
 	"win":    {"\uf17a", "W"},
 	"linux":  {"\uf17c", "L"},
+	"plus":   {"\uf067", "+"},
+	"up":     {"\uf062", "^"},
+	"bug":    {"\uf188", "!"},
+	"trash":  {"\uf014", "-"},
+	"cal":    {"\uf073", "@"},
+	"rocket": {"\uf135", ">"},
 }
 
 func icon(name string) string {

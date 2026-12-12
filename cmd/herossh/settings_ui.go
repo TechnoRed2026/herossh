@@ -44,6 +44,10 @@ type release struct {
 
 // newest first
 var changelog = []release{
+	{"1.0.11", "2026-12-12", "clearer changelog", []string{
+		"~ Settings > Changelog groups every release into New / Improved / Fixed / Removed with Nerd Font icons",
+		"~ Each release shows its date and a count per kind of change at the top",
+	}},
 	{"1.0.10", "2026-12-12", "console output fix", []string{
 		"! herossh update / install / font no longer print each line further to the right (Windows console)",
 	}},
@@ -630,31 +634,47 @@ func (m *model) release(id string) (release, bool) {
 func (m *model) infoLines() []string {
 	d := func(s string) string { return fg(cDim).Render("  " + s) }
 	if r, ok := m.release(m.curItem().id); ok {
-		head := "v" + r.ver
-		if r.date != "" {
-			head += "  ·  " + r.date
+		// header: version + title, then date and a count per kind of change
+		out := []string{fg(cCyan).Bold(true).Render("  " + icon("rocket") + "  v" + r.ver + "  ·  " + r.title)}
+		type kind struct {
+			mark, icon, name string
+			col              string
 		}
-		out := []string{fg(cCyan).Bold(true).Render("  " + head + "  ·  " + r.title)}
-		w := max(20, min(m.w-2, 96)-6-4)
+		kinds := []kind{{"+", "plus", "New", cGreen}, {"~", "up", "Improved", cCyan}, {"!", "bug", "Fixed", cYellow}, {"-", "trash", "Removed", cRed}}
+		by := map[string][]string{}
 		for _, n := range r.notes {
-			mark, col := n[:1], cDim
-			switch mark {
-			case "+":
-				col = cGreen
-			case "~":
-				col = cCyan
-			case "-":
-				col = cRed
-			case "!":
-				col = cYellow
+			if n != "" {
+				by[n[:1]] = append(by[n[:1]], strings.TrimSpace(n[1:]))
 			}
-			for i, ln := range strings.Split(runewidth.Wrap(strings.TrimSpace(n[1:]), w), "\n") {
-				if i == 0 {
-					out = append(out, "  "+fg(col).Render(mark)+" "+fg(cText).Render(ln))
-				} else {
-					out = append(out, "    "+fg(cText).Render(ln))
+		}
+		var sum []string
+		for _, k := range kinds {
+			if c := len(by[k.mark]); c > 0 {
+				sum = append(sum, fg(k.col).Render(fmt.Sprintf("%d %s", c, strings.ToLower(k.name))))
+			}
+		}
+		meta := strings.Join(sum, fg(cDim).Render("  ·  "))
+		if r.date != "" {
+			meta = fg(cDim).Render(icon("cal")+" "+r.date+"   ") + meta
+		}
+		out = append(out, "  "+meta, "")
+		w := max(20, min(m.w-2, 96)-6-6)
+		for _, k := range kinds {
+			items := by[k.mark]
+			if len(items) == 0 {
+				continue
+			}
+			out = append(out, "  "+fg(k.col).Bold(true).Render(icon(k.icon)+"  "+k.name))
+			for _, it := range items {
+				for i, ln := range strings.Split(runewidth.Wrap(it, w), "\n") {
+					if i == 0 {
+						out = append(out, "    "+fg(k.col).Render("•")+" "+fg(cText).Render(ln))
+					} else {
+						out = append(out, "      "+fg(cText).Render(ln))
+					}
 				}
 			}
+			out = append(out, "")
 		}
 		return out
 	}
