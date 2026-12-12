@@ -99,6 +99,18 @@ func enableVT() func() {
 	return func() { _ = windows.SetConsoleMode(h, mode) }
 }
 
+// enableVTPlain: colours, but "\n" returns to column 0 like in any ordinary command. enableVT turns the
+// automatic return off for the TUI, which made line-by-line output (update, install, font) stair-step.
+func enableVTPlain() func() {
+	h := windows.Handle(os.Stdout.Fd())
+	var mode uint32
+	if err := windows.GetConsoleMode(h, &mode); err != nil {
+		return func() {}
+	}
+	_ = windows.SetConsoleMode(h, (mode|windows.ENABLE_PROCESSED_OUTPUT|windows.ENABLE_VIRTUAL_TERMINAL_PROCESSING)&^windows.DISABLE_NEWLINE_AUTO_RETURN)
+	return func() { _ = windows.SetConsoleMode(h, mode) }
+}
+
 // openWindow launches this exe in a brand-new console window for the session.
 func openWindow(name string) error {
 	exe, err := os.Executable()

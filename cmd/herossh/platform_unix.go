@@ -33,8 +33,9 @@ func dialAgent() (net.Conn, error) {
 }
 
 // Linux terminals already speak UTF-8 + VT.
-func setUTF8Console()  {}
-func enableVT() func() { return func() {} }
+func setUTF8Console()       {}
+func enableVT() func()      { return func() {} }
+func enableVTPlain() func() { return func() {} }
 
 func runGUI(string) error { return errors.New("--gui is Windows only") }
 

@@ -44,6 +44,9 @@ type release struct {
 
 // newest first
 var changelog = []release{
+	{"1.0.10", "2026-12-12", "console output fix", []string{
+		"! herossh update / install / font no longer print each line further to the right (Windows console)",
+	}},
 	{"1.0.9", "2026-12-12", "updater, installer and font check", []string{
 		"+ herossh update is built into the program: clean output, shows what changed, no pause at the end",
 		"+ Already on the newest commit? Nothing is rebuilt (use --force to rebuild anyway)",

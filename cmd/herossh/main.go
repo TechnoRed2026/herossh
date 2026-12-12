@@ -12,7 +12,7 @@ import (
 )
 
 var (
-	version = "1.0.9"
+	version = "1.0.10"
 	build   = "dev" // set by update scripts: -X main.build=...
 )
 
@@ -92,6 +92,10 @@ func main() {
 		return
 	}
 
+	if a := flag.Arg(0); a == "install" || a == "font" || a == "update" || *update {
+		restore() // plain line-by-line output below: undo the TUI's "no automatic carriage return"
+		restore = enableVTPlain()
+	}
 	if a := flag.Arg(0); a == "install" || a == "font" { // herossh install | herossh font [name] [--check]
 		run := runInstall
 		if a == "font" {
