@@ -127,4 +127,4 @@ go test ./...
 
 ## 许可证
 
-尚未包含许可证文件。公开分享代码之前请先添加。
+[MIT](../LICENSE) © 2026 TechnoRed2026。`cmd/herossh/web/` 中自带的 xterm.js 及其插件是第三方代码，遵循各自的（MIT）许可证。

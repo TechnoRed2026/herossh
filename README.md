@@ -128,4 +128,4 @@ Settings live in `settings.json` and sessions in `sessions.json` inside the Hero
 
 ## License
 
-No license file is included yet. Add one before sharing the code publicly.
+[MIT](LICENSE) © 2026 TechnoRed2026. The bundled xterm.js and its addons in `cmd/herossh/web/` are third-party code under their own (MIT) licenses.
