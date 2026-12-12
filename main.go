@@ -56,10 +56,11 @@ func main() {
 	noIcons := flag.Bool("no-icons", false, "disable Nerd Font icons")
 	showVer := flag.Bool("version", false, "print version")
 	window := flag.Bool("window", false, "internal: session running inside the GUI window")
+	update := flag.Bool("update", false, "update HeroSSH (same as: herossh update)")
 	mcp := flag.Bool("mcp", false, "run as MCP server (stdio)")
 	gui := flag.Bool("gui", false, "internal: open GUI window for a session")
 	flag.Usage = func() {
-		fmt.Println("HeroSSH " + version + " — TUI SSH manager (Windows · Linux)\n\nusage:\n  herossh               open the manager\n  herossh <name|host>    connect directly to a saved session\n  herossh --no-icons     ASCII icons (no Nerd Font)")
+		fmt.Println("HeroSSH " + version + " — TUI SSH manager (Windows · Linux)\n\nusage:\n  herossh               open the manager\n  herossh <name|host>    connect directly to a saved session\n  herossh update         pull the latest source, rebuild and replace this binary\n  herossh --no-icons     ASCII icons (no Nerd Font)")
 	}
 	flag.Parse()
 	if *showVer {
@@ -85,6 +86,18 @@ func main() {
 
 	if *gui && flag.NArg() > 0 { // window host needs no data; the child session unlocks itself
 		if err := runGUI(flag.Arg(0)); err != nil {
+			fmt.Fprintln(os.Stderr, "herossh:", err)
+			os.Exit(1)
+		}
+		return
+	}
+
+	if *update || flag.Arg(0) == "update" { // herossh update [--deps]: pull, rebuild, replace this binary
+		args := flag.Args()
+		if len(args) > 0 && args[0] == "update" {
+			args = args[1:]
+		}
+		if err := runUpdate(args); err != nil {
 			fmt.Fprintln(os.Stderr, "herossh:", err)
 			os.Exit(1)
 		}

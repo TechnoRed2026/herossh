@@ -29,7 +29,21 @@ Windows · Linux
 
 ## Установка
 
-Нужен [Go](https://go.dev/dl/) (версия указана в `go.mod`).
+### Установка одной командой
+
+Нужны `git` и [Go](https://go.dev/dl/) (версия указана в `go.mod`). Скрипт хранит клон исходников в `~/.local/share/herossh/src` (Windows: `%LOCALAPPDATA%\HeroSSH\src`), собирает программу и добавляет `herossh` в `PATH`.
+
+```bash
+# Linux / macOS
+curl -fsSL https://raw.githubusercontent.com/TechnoRed2026/herossh/main/get.sh | bash
+```
+
+```powershell
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/TechnoRed2026/herossh/main/get.ps1 | iex
+```
+
+### Из клона
 
 ```bash
 git clone https://github.com/TechnoRed2026/herossh.git
@@ -47,11 +61,21 @@ go build -trimpath -ldflags "-s -w" -o herossh .
 
 Для значков используйте [Nerd Font](https://www.nerdfonts.com/) (в Windows поможет `install-font.ps1`) или запускайте с `--no-icons`.
 
+## Обновление
+
+```bash
+herossh update            # git pull + rebuild + replace the installed binary
+herossh update --deps     # also upgrade Go dependencies
+```
+
+Повторный запуск команды установки делает то же самое. Если исходники лежат в другом месте, задайте `HEROSSH_SRC`.
+
 ## Использование
 
 ```text
 herossh                  открыть менеджер
 herossh <имя|хост>       подключиться к сохранённой сессии
+herossh update           получить свежие исходники, пересобрать и заменить программу
 herossh --no-icons       ASCII-значки (без Nerd Font)
 herossh --mcp            запуск как MCP-сервер (stdio)
 herossh --version
@@ -85,6 +109,11 @@ go test ./...
 ```
 
 Настройки хранятся в `settings.json`, сессии – в `sessions.json` в папке конфигурации HeroSSH.
+
+## Участники
+
+- [@TechnoRed2026](https://github.com/TechnoRed2026) – автор и мейнтейнер
+- [Claude](https://claude.ai) (Anthropic) – ИИ-напарник по программированию: перетаскивание в файловом менеджере, просмотр архивов, навигация и анимации, скрипты установки/обновления, документация
 
 ## Лицензия
 

@@ -29,7 +29,21 @@ Windows · Linux
 
 ## Install
 
-You need [Go](https://go.dev/dl/) (the version in `go.mod`).
+### One-line install
+
+Needs `git` and [Go](https://go.dev/dl/) (the version in `go.mod`). The script keeps a clone of the source in `~/.local/share/herossh/src` (Windows: `%LOCALAPPDATA%\HeroSSH\src`), builds it and puts `herossh` on your `PATH`.
+
+```bash
+# Linux / macOS
+curl -fsSL https://raw.githubusercontent.com/TechnoRed2026/herossh/main/get.sh | bash
+```
+
+```powershell
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/TechnoRed2026/herossh/main/get.ps1 | iex
+```
+
+### From a clone
 
 ```bash
 git clone https://github.com/TechnoRed2026/herossh.git
@@ -50,11 +64,21 @@ go build -trimpath -ldflags "-s -w" -o herossh .
 
 For the icons, use a [Nerd Font](https://www.nerdfonts.com/) (`install-font.ps1` helps on Windows), or run with `--no-icons`.
 
+## Update
+
+```bash
+herossh update            # git pull + rebuild + replace the installed binary
+herossh update --deps     # also upgrade Go dependencies
+```
+
+Running the one-line install command again does the same thing. Set `HEROSSH_SRC` if your source lives somewhere else.
+
 ## Usage
 
 ```text
 herossh                  open the manager
 herossh <name|host>      connect directly to a saved session
+herossh update           pull the latest source, rebuild and replace this binary
 herossh --no-icons       ASCII icons (no Nerd Font)
 herossh --mcp            run as an MCP server (stdio)
 herossh --version
@@ -88,6 +112,11 @@ go test ./...
 ```
 
 Settings live in `settings.json` and sessions in `sessions.json` inside the HeroSSH config folder.
+
+## Contributors
+
+- [@TechnoRed2026](https://github.com/TechnoRed2026) – author and maintainer
+- [Claude](https://claude.ai) (Anthropic) – AI pair-programmer: file-manager drag & drop, archive browsing, navigation and animation work, install/update scripts, documentation
 
 ## License
 

@@ -31,7 +31,25 @@
 
 ## نصب
 
-به [Go](https://go.dev/dl/) (نسخهٔ نوشته‌شده در `go.mod`) نیاز دارید.
+### نصب با یک دستور
+
+به `git` و [Go](https://go.dev/dl/) (نسخهٔ نوشته‌شده در `go.mod`) نیاز دارید. اسکریپت یک کپی از سورس را در `~/.local/share/herossh/src` (ویندوز: `%LOCALAPPDATA%\HeroSSH\src`) نگه می‌دارد، آن را می‌سازد و `herossh` را به `PATH` اضافه می‌کند.
+
+</div>
+
+```bash
+# Linux / macOS
+curl -fsSL https://raw.githubusercontent.com/TechnoRed2026/herossh/main/get.sh | bash
+```
+
+```powershell
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/TechnoRed2026/herossh/main/get.ps1 | iex
+```
+
+<div dir="rtl" align="right">
+
+### نصب از روی کلون
 
 </div>
 
@@ -53,6 +71,19 @@ go build -trimpath -ldflags "-s -w" -o herossh .
 
 برای نمایش آیکون‌ها از یک [Nerd Font](https://www.nerdfonts.com/) استفاده کنید (در ویندوز `install-font.ps1` کمک می‌کند) یا برنامه را با `--no-icons` اجرا کنید.
 
+## به‌روزرسانی
+
+</div>
+
+```bash
+herossh update            # git pull + rebuild + replace the installed binary
+herossh update --deps     # also upgrade Go dependencies
+```
+
+<div dir="rtl" align="right">
+
+اجرای دوبارهٔ دستور نصب یک‌خطی همین کار را انجام می‌دهد. اگر سورس جای دیگری است، `HEROSSH_SRC` را تنظیم کنید.
+
 ## استفاده
 
 </div>
@@ -60,6 +91,7 @@ go build -trimpath -ldflags "-s -w" -o herossh .
 ```text
 herossh                  open the manager
 herossh <name|host>      connect directly to a saved session
+herossh update           pull the latest source, rebuild and replace this binary
 herossh --no-icons       ASCII icons (no Nerd Font)
 herossh --mcp            run as an MCP server (stdio)
 herossh --version
@@ -99,6 +131,11 @@ go test ./...
 <div dir="rtl" align="right">
 
 تنظیمات در `settings.json` و نشست‌ها در `sessions.json` داخل پوشهٔ پیکربندی HeroSSH ذخیره می‌شوند.
+
+## مشارکت‌کنندگان
+
+- [@TechnoRed2026](https://github.com/TechnoRed2026) – نویسنده و نگه‌دارندهٔ پروژه
+- [Claude](https://claude.ai) (Anthropic) – هم‌برنامه‌نویس هوش مصنوعی: کشیدن و رها کردن در مدیر فایل، مرور آرشیو، ناوبری و انیمیشن، اسکریپت‌های نصب/به‌روزرسانی، مستندات
 
 ## مجوز
 

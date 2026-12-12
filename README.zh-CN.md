@@ -29,7 +29,21 @@ Windows · Linux
 
 ## 安装
 
-需要 [Go](https://go.dev/dl/)（版本见 `go.mod`）。
+### 一行命令安装
+
+需要 `git` 和 [Go](https://go.dev/dl/)（版本见 `go.mod`）。脚本会把源码克隆到 `~/.local/share/herossh/src`（Windows：`%LOCALAPPDATA%\HeroSSH\src`），编译后把 `herossh` 放入 `PATH`。
+
+```bash
+# Linux / macOS
+curl -fsSL https://raw.githubusercontent.com/TechnoRed2026/herossh/main/get.sh | bash
+```
+
+```powershell
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/TechnoRed2026/herossh/main/get.ps1 | iex
+```
+
+### 从克隆安装
 
 ```bash
 git clone https://github.com/TechnoRed2026/herossh.git
@@ -47,11 +61,21 @@ go build -trimpath -ldflags "-s -w" -o herossh .
 
 要显示图标，请使用 [Nerd Font](https://www.nerdfonts.com/)（Windows 上可用 `install-font.ps1` 安装），或使用 `--no-icons` 运行。
 
+## 更新
+
+```bash
+herossh update            # git pull + rebuild + replace the installed binary
+herossh update --deps     # also upgrade Go dependencies
+```
+
+再次运行上面的一行安装命令效果相同。如果源码在其他位置，请设置 `HEROSSH_SRC`。
+
 ## 使用
 
 ```text
 herossh                  打开管理器
 herossh <名称|主机>       直接连接已保存的会话
+herossh update           拉取最新源码、重新构建并替换当前程序
 herossh --no-icons       使用 ASCII 图标（无需 Nerd Font）
 herossh --mcp            作为 MCP 服务器运行（stdio）
 herossh --version
@@ -85,6 +109,11 @@ go test ./...
 ```
 
 设置保存在 HeroSSH 配置文件夹中的 `settings.json`，会话保存在 `sessions.json`。
+
+## 贡献者
+
+- [@TechnoRed2026](https://github.com/TechnoRed2026) – 作者与维护者
+- [Claude](https://claude.ai)（Anthropic）– AI 结对编程：文件管理器拖放、压缩包浏览、导航与动画、安装/更新脚本、文档
 
 ## 许可证
 
