@@ -31,7 +31,7 @@ if HASH="$(git rev-parse --short HEAD 2>/dev/null)"; then BUILD="$BUILD-$HASH"; 
 p "[*]" "go mod tidy..."
 go mod tidy
 p "[*]" "building ($BUILD)..."
-CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.build=$BUILD" -o herossh .
+CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.build=$BUILD" -o herossh ./cmd/herossh
 
 mkdir -p "$(dirname "$BIN")" 2>/dev/null || true
 if [ -w "$(dirname "$BIN")" ]; then

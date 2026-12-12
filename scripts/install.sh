@@ -13,7 +13,7 @@ p "[*]" "$(go version)"
 p "[*]" "resolving modules..."
 go mod tidy
 p "[*]" "building..."
-CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o herossh .
+CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o herossh ./cmd/herossh
 
 if [ "${1:-}" = "--system" ]; then
   sudo install -m 755 herossh /usr/local/bin/herossh

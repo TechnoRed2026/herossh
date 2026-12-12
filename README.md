@@ -59,7 +59,7 @@ scripts\install.bat
 Or build by hand:
 
 ```bash
-go build -trimpath -ldflags "-s -w" -o herossh .
+go build -trimpath -ldflags "-s -w" -o herossh ./cmd/herossh
 ```
 
 For the icons, use a [Nerd Font](https://www.nerdfonts.com/) (`scripts/install-font.ps1` helps on Windows), or run with `--no-icons`.
@@ -103,6 +103,14 @@ Windows terminals deliver dropped files as typed or pasted paths; HeroSSH recogn
 |----------|--------|
 | `HEROSSH_NO_ICONS` | same as `--no-icons` |
 | `HEROSSH_NO_WEBGL` | disable the WebGL renderer in the terminal window |
+
+## Project layout
+
+```text
+cmd/herossh/   Go source (package main) and web/ assets for the terminal window
+scripts/       install, update and one-line get scripts
+docs/          translated READMEs
+```
 
 ## Development
 

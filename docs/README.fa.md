@@ -64,7 +64,7 @@ cd herossh
 scripts\install.bat
 
 # or build by hand
-go build -trimpath -ldflags "-s -w" -o herossh .
+go build -trimpath -ldflags "-s -w" -o herossh ./cmd/herossh
 ```
 
 <div dir="rtl" align="right">
@@ -118,6 +118,20 @@ herossh --version
 |-------|-----|
 | `HEROSSH_NO_ICONS` | معادل `--no-icons` |
 | `HEROSSH_NO_WEBGL` | خاموش‌کردن رندر WebGL در پنجرهٔ ترمینال |
+
+## ساختار پروژه
+
+</div>
+
+```text
+cmd/herossh/   Go source (package main) and web/ assets for the terminal window
+scripts/       install, update and one-line get scripts
+docs/          translated READMEs
+```
+
+<div dir="rtl" align="right">
+
+(`cmd/herossh` سورس Go و فایل‌های `web/`، `scripts` اسکریپت‌های نصب و به‌روزرسانی، `docs` ترجمهٔ README‌ها.)
 
 ## توسعه
 

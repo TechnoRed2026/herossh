@@ -23,7 +23,7 @@ set CGO_ENABLED=0
 set GOOS=windows
 set GOARCH=amd64
 if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set GOARCH=arm64
-go build -trimpath -ldflags "-s -w" -o herossh.exe . || goto :fail
+go build -trimpath -ldflags "-s -w" -o herossh.exe ./cmd/herossh || goto :fail
 
 if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
 copy /y herossh.exe "%INSTALL_DIR%\herossh.exe" >nul || goto :fail

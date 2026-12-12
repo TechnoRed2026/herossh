@@ -56,7 +56,7 @@ cd herossh
 scripts\install.bat
 
 # или собрать вручную
-go build -trimpath -ldflags "-s -w" -o herossh .
+go build -trimpath -ldflags "-s -w" -o herossh ./cmd/herossh
 ```
 
 Для значков используйте [Nerd Font](https://www.nerdfonts.com/) (в Windows поможет `scripts/install-font.ps1`) или запускайте с `--no-icons`.
@@ -100,6 +100,16 @@ herossh --version
 |------------|----------|
 | `HEROSSH_NO_ICONS` | то же, что `--no-icons` |
 | `HEROSSH_NO_WEBGL` | отключить WebGL-отрисовку в окне терминала |
+
+## Структура проекта
+
+```text
+cmd/herossh/   Go source (package main) and web/ assets for the terminal window
+scripts/       install, update and one-line get scripts
+docs/          translated READMEs
+```
+
+(`cmd/herossh` – исходный код Go и ресурсы `web/`, `scripts` – скрипты установки и обновления, `docs` – переводы README.)
 
 ## Разработка
 

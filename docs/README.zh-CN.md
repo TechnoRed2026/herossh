@@ -56,7 +56,7 @@ cd herossh
 scripts\install.bat
 
 # 或手动构建
-go build -trimpath -ldflags "-s -w" -o herossh .
+go build -trimpath -ldflags "-s -w" -o herossh ./cmd/herossh
 ```
 
 要显示图标，请使用 [Nerd Font](https://www.nerdfonts.com/)（Windows 上可用 `scripts/install-font.ps1` 安装），或使用 `--no-icons` 运行。
@@ -100,6 +100,16 @@ Windows 终端会把拖入的文件作为键入或粘贴的路径传给程序，
 |------|------|
 | `HEROSSH_NO_ICONS` | 等同于 `--no-icons` |
 | `HEROSSH_NO_WEBGL` | 关闭终端窗口的 WebGL 渲染 |
+
+## 项目结构
+
+```text
+cmd/herossh/   Go source (package main) and web/ assets for the terminal window
+scripts/       install, update and one-line get scripts
+docs/          translated READMEs
+```
+
+（`cmd/herossh` 为 Go 源码与 `web/` 资源，`scripts` 为安装与更新脚本，`docs` 为翻译版 README。）
 
 ## 开发
 
