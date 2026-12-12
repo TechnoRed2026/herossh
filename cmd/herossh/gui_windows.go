@@ -5,7 +5,6 @@ package main
 import (
 	"bytes"
 	_ "embed"
-	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -133,9 +132,7 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;color:var(--
 #sbar button:hover{background:#fff2}
 @keyframes hsIn{from{opacity:0}to{opacity:1}}
 @keyframes hsPop{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
-@keyframes hsDot{0%,100%{box-shadow:0 0 6px var(--acc)}50%{box-shadow:0 0 12px var(--acc)}}
 #app{animation:hsIn .25s ease-out}
-.dot{animation:hsDot 2.6s ease-in-out infinite}
 #sbar{animation:hsPop .14s ease-out}
 .bar b,#sbar button{transition:color .15s,background .15s}
 #toast{position:absolute;left:50%;bottom:16px;transform:translate(-50%,8px);z-index:20;max-width:80%;padding:8px 14px;
@@ -143,7 +140,7 @@ html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;color:var(--
   opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 body.dropping #t{outline:2px dashed var(--acc);outline-offset:-6px}
-@media (prefers-reduced-motion:reduce){#app,.dot,#sbar{animation:none}#toast{transition:none}}
+@media (prefers-reduced-motion:reduce){#app,#sbar{animation:none}#toast{transition:none}}
 body.framed #app{padding:10px;background:linear-gradient(135deg,var(--acc),var(--acc2))}
 body.framed #t{border-radius:10px;background:var(--bg);box-shadow:0 8px 30px #0009}
 body.framed .bar{border-radius:10px 10px 0 0}
@@ -192,6 +189,11 @@ func runGUI(name string) error {
 	title := "HeroSSH - " + name
 	cfg := LoadSettings()
 	th := themeByName(cfg.SessTheme)
+	// A hidden or covered window must not get its timers and rendering throttled: output would crawl.
+	if os.Getenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS") == "" {
+		os.Setenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+			"--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows")
+	}
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		DataPath: data,
 		WindowOptions: webview2.WindowOptions{
@@ -209,31 +211,13 @@ func runGUI(name string) error {
 	// full-screen apps and duplicates lines on Windows 10). Output goes straight to the webview.
 	g := newGuiConsole()
 	guiIO, inWindow = g, true
-	var (
-		mu    sync.Mutex
-		ready bool
-		pend  []byte
-		timer bool
-	)
-	flush := func() { // called with mu held
-		timer = false
-		if !ready || len(pend) == 0 {
-			return
-		}
-		js := "hsWrite('" + base64.StdEncoding.EncodeToString(pend) + "')"
-		pend = pend[:0]
+	// Output goes through a flow-controlled pump: one chunk in flight, the window acknowledges it once
+	// xterm.js has parsed it, and a runaway program is slowed down by backpressure instead of freezing us.
+	pump := newOutPump(func(seq int, b64 string) {
+		js := "hsWrite(" + strconv.Itoa(seq) + ",'" + b64 + "')"
 		w.Dispatch(func() { w.Eval(js) })
-	}
-	con = writerFunc(func(p []byte) (int, error) {
-		mu.Lock()
-		pend = append(pend, p...)
-		if ready && !timer {
-			timer = true
-			time.AfterFunc(4*time.Millisecond, func() { mu.Lock(); flush(); mu.Unlock() })
-		}
-		mu.Unlock()
-		return len(p), nil
 	})
+	con = pump
 	_ = w.Bind("goOpen", func(u string) {
 		if strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "https://") {
 			_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", u).Start()
@@ -241,28 +225,21 @@ func runGUI(name string) error {
 	})
 	_ = w.Bind("goTitle", func(s string) { w.Dispatch(func() { w.SetTitle(s) }) })
 	_ = w.Bind("goIn", func(s string) { g.push(s) })
-	_ = w.Bind("goResize", func(cols, rows int) {
-		if cols > 0 && rows > 0 {
-			g.cols.Store(int32(cols))
-			g.rows.Store(int32(rows))
-		}
-	})
+	_ = w.Bind("goAck", func(seq int) { go pump.ack(seq) })
+	_ = w.Bind("goClipGet", func() string { return clipGet() })
+	_ = w.Bind("goClipSet", func(s string) bool { return clipSet(s) })
+	_ = w.Bind("goResize", func(cols, rows int) { g.setSize(cols, rows) })
+	var started sync.Once
 	_ = w.Bind("goReady", func(cols, rows int) {
-		if cols > 0 && rows > 0 {
-			g.cols.Store(int32(cols))
-			g.rows.Store(int32(rows))
-		}
-		mu.Lock()
-		first := !ready
-		ready = true
-		flush()
-		mu.Unlock()
-		if first {
+		g.setSize(cols, rows)
+		pump.setReady()
+		started.Do(func() {
 			go func() {
 				windowSession(name)
+				pump.drain(1500 * time.Millisecond) // let the last output reach the screen first
 				w.Dispatch(func() { w.Terminate() })
 			}()
-		}
+		})
 	})
 
 	w.SetHtml(buildGUIHTML(title, name, cfg, th))

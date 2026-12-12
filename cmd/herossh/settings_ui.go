@@ -44,6 +44,15 @@ type release struct {
 
 // newest first
 var changelog = []release{
+	{"1.0.8", "2026-12-12", "terminal window: smoother, fewer bugs", []string{
+		"+ Output is flow-controlled: cat, build logs and ls -R no longer freeze the window, and Ctrl+C reacts at once",
+		"+ Keystrokes echo without the old 4 ms delay; bursts of mouse/paste input are merged into fewer calls",
+		"+ Copy and paste use the Windows clipboard directly (no permission prompt, right-click paste works)",
+		"+ Copy-on-select waits for the drag to finish; the pulsing dot animation is gone (no constant repaint)",
+		"+ Last output is no longer cut off when the session ends; the window stays open after an error",
+		"+ r + Enter reconnects after a failed or dropped connection",
+		"+ Resizing reaches the server immediately; the window is no longer throttled while in the background",
+	}},
 	{"1.0.7", "2026-12-12", "file manager: drag & drop, archives, navigation", []string{
 		"+ Drag rows from one pane to the other with the mouse to copy them (esc cancels)",
 		"+ Drop files from Explorer, WinRAR or 7-Zip onto the manager or the file manager to upload them",

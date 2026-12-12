@@ -12,7 +12,7 @@ import (
 )
 
 var (
-	version = "1.0.7"
+	version = "1.0.8"
 	build   = "dev" // set by update scripts: -X main.build=...
 )
 

@@ -23,14 +23,28 @@ type guiConsole struct {
 	mu         sync.Mutex
 	buf        []byte
 	sig        chan struct{}
+	resize     chan struct{} // poked when the window size changes, so ssh learns of it at once
 	cols, rows atomic.Int32
 }
 
 func newGuiConsole() *guiConsole {
-	g := &guiConsole{sig: make(chan struct{}, 1)}
+	g := &guiConsole{sig: make(chan struct{}, 1), resize: make(chan struct{}, 1)}
 	g.cols.Store(120)
 	g.rows.Store(30)
 	return g
+}
+
+// setSize records the xterm.js size and wakes the resize watcher.
+func (g *guiConsole) setSize(cols, rows int) {
+	if cols <= 0 || rows <= 0 {
+		return
+	}
+	g.cols.Store(int32(cols))
+	g.rows.Store(int32(rows))
+	select {
+	case g.resize <- struct{}{}:
+	default:
+	}
 }
 
 // push is called for every chunk xterm.js sends; it never blocks.
@@ -134,24 +148,31 @@ func (g *guiConsole) readLine(echo bool) (string, error) {
 }
 
 // windowSession is what the GUI window runs: unlock the store, find the session, connect.
+// When it fails or drops, the window stays open: Enter closes it, r + Enter connects again.
 func windowSession(name string) {
+	for {
+		err := connectOnce(name)
+		if err == nil {
+			return
+		}
+		fmt.Fprintf(con, "\r\n%s%s %v%s\r\n\r\n  Enter = close, r + Enter = reconnect: ", aRed, icon("cross"), err, aRst)
+		if !strings.EqualFold(readLine(), "r") {
+			return
+		}
+		fmt.Fprint(con, "\r\n")
+	}
+}
+
+func connectOnce(name string) error {
 	st, err := LoadStore()
-	if err == nil {
-		found := false
-		for i := range st.Sessions {
-			s := st.Sessions[i]
-			if strings.EqualFold(s.Name, name) || strings.EqualFold(s.Host, name) {
-				found = true
-				err = runSession(&s)
-				break
-			}
-		}
-		if !found {
-			err = fmt.Errorf("no session named %q", name)
-		}
-	}
 	if err != nil {
-		fmt.Fprintf(con, "\r\n%s%s %v%s\r\n\r\n  press Enter to close…", aRed, icon("cross"), err, aRst)
-		readLine()
+		return err
 	}
+	for i := range st.Sessions {
+		s := st.Sessions[i]
+		if strings.EqualFold(s.Name, name) || strings.EqualFold(s.Host, name) {
+			return runSession(&s)
+		}
+	}
+	return fmt.Errorf("no session named %q", name)
 }

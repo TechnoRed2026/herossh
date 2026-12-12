@@ -27,27 +27,36 @@
   const search = new SearchAddon.SearchAddon();
   term.loadAddon(search);
 
-  // output: coalesce to one write per frame
-  let q = [], sched = false;
-  function flushOut() {
-    sched = false;
-    if (!q.length) return;
-    let n = 0; for (const u of q) n += u.length;
-    const all = new Uint8Array(n); let o = 0;
-    for (const u of q) { all.set(u, o); o += u.length; }
-    q = [];
-    term.write(all);
+  // output: Go sends one chunk at a time and waits for the ack below, so a flood (cat, build logs)
+  // is paced by how fast xterm.js can really parse it instead of piling up in the webview.
+  const fromB64 = Uint8Array.fromBase64
+    ? b => Uint8Array.fromBase64(b)
+    : b => { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
+  window.hsWrite = (seq, b64) => { term.write(fromB64(b64), () => goAck(seq)); };
+
+  // input: first keystroke goes out at once; a burst (mouse motion, fast typing, paste) is merged into
+  // one call per ~8 ms. Every call into Go costs a round trip, so this keeps the pipe quiet.
+  let inBuf = '', inT = 0;
+  function sendIn() {
+    inT = 0;
+    if (!inBuf) return;
+    const d = inBuf; inBuf = '';
+    goIn(d);
+    inT = setTimeout(sendIn, 8);
   }
-  window.hsWrite = b64 => {
-    const s = atob(b64), u = new Uint8Array(s.length);
-    for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
-    q.push(u);
-    if (!sched) { sched = true; requestAnimationFrame(flushOut); }
-  };
-  term.onData(d => goIn(d));
-  term.onBinary(d => goIn(d));
+  function onIn(d) {
+    if (inT) { inBuf += d; return; }
+    goIn(d);
+    inT = setTimeout(sendIn, 8);
+  }
+  term.onData(onIn);
+  term.onBinary(onIn);
   // OSC 52: apps on the server (opencode, tmux, vim ...) set the local clipboard
   function setClip(t) {
+    if (window.goClipSet) { goClipSet(t).then(ok => { if (!ok) navClip(t); }, () => navClip(t)); return; }
+    navClip(t);
+  }
+  function navClip(t) {
     try { navigator.clipboard.writeText(t).catch(() => legacyCopy(t)); } catch (e) { legacyCopy(t); }
   }
   function legacyCopy(t) {
@@ -87,8 +96,13 @@
   }
 
   // clipboard + shortcuts
-  const copy = () => { if (term.hasSelection()) { navigator.clipboard.writeText(term.getSelection()); return true; } return false; };
-  const paste = () => navigator.clipboard.readText().then(x => term.paste(x));
+  // The Win32 clipboard (via Go) always works; navigator.clipboard can prompt or fail in WebView2.
+  const copy = () => { if (term.hasSelection()) { setClip(term.getSelection()); return true; } return false; };
+  const paste = () => {
+    const nav = () => navigator.clipboard.readText().then(x => x && term.paste(x)).catch(() => {});
+    if (!window.goClipGet) return nav();
+    return goClipGet().then(x => { if (x) term.paste(x); }, nav);
+  };
   const sbar = document.getElementById('sbar'), sin = document.getElementById('sin');
   function openSearch(v) { sbar.style.display = 'flex'; sin.focus(); sin.select(); }
   function closeSearch() { sbar.style.display = 'none'; search.clearDecorations(); term.focus(); }
@@ -115,7 +129,11 @@
     return true;
   });
   window.addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); setSize(size + (e.deltaY < 0 ? 1 : -1)); } }, { passive: false });
-  if (C.copyOnSelect) term.onSelectionChange(() => { if (term.hasSelection()) copy(); });
+  if (C.copyOnSelect) {
+    let selT = 0; // wait until the drag settles instead of copying on every selection change
+    term.onSelectionChange(() => { clearTimeout(selT); selT = setTimeout(() => { if (term.hasSelection()) copy(); }, 200); });
+  }
+  window.addEventListener('focus', () => term.focus());
   document.addEventListener('contextmenu', e => {
     e.preventDefault();
     if (C.rightClickPaste) { if (term.hasSelection()) { copy(); term.clearSelection(); } else paste(); }

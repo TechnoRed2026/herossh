@@ -222,18 +222,28 @@ func shell(client *ssh.Client) error {
 
 	done := make(chan struct{})
 	go func() { // Windows has no SIGWINCH → poll
-		t := time.NewTicker(60 * time.Millisecond)
+		every := 60 * time.Millisecond
+		var wake <-chan struct{}
+		if guiIO != nil { // the window pokes us on resize; the ticker is only a safety net
+			every, wake = time.Second, guiIO.resize
+		}
+		t := time.NewTicker(every)
 		defer t.Stop()
 		lw, lh := w, h
+		check := func() {
+			if nw, nh, err := termSize(); err == nil && (nw != lw || nh != lh) {
+				lw, lh = nw, nh
+				_ = sess.WindowChange(nh, nw)
+			}
+		}
 		for {
 			select {
 			case <-done:
 				return
 			case <-t.C:
-				if nw, nh, err := termSize(); err == nil && (nw != lw || nh != lh) {
-					lw, lh = nw, nh
-					_ = sess.WindowChange(nh, nw)
-				}
+				check()
+			case <-wake:
+				check()
 			}
 		}
 	}()
