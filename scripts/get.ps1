@@ -17,9 +17,11 @@ function Install-HeroSSH {
       return
     }
   }
+  $env:HEROSSH_NOPAUSE = '1'   # the scripts only wait for a key when double-clicked
   if (Test-Path (Join-Path $src 'scripts\update.bat')) {
     Write-Host "  [*] found $src - updating"
-    & cmd.exe /c "`"$(Join-Path $src 'scripts\update.bat')`""
+    $env:HEROSSH_SRC = $src
+    if (Get-Command herossh -ErrorAction SilentlyContinue) { & herossh update } else { & cmd.exe /c "`"$(Join-Path $src 'scripts\update.bat')`"" }
   } else {
     Write-Host "  [*] cloning $repo"
     New-Item -ItemType Directory -Force -Path (Split-Path $src) | Out-Null

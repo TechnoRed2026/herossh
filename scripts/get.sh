@@ -23,6 +23,8 @@ main() {
 
   if [ -f "$src/scripts/update.sh" ]; then
     p "[*]" "found $src - updating"
+    export HEROSSH_SRC="$src"
+    if command -v herossh >/dev/null; then exec herossh update "$@" <"$in"; fi
     exec bash "$src/scripts/update.sh" "$@" <"$in"
   fi
   p "[*]" "cloning $repo"

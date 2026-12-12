@@ -59,7 +59,7 @@ scripts\install.bat
 go build -trimpath -ldflags "-s -w" -o herossh ./cmd/herossh
 ```
 
-要显示图标，请使用 [Nerd Font](https://www.nerdfonts.com/)（Windows 上可用 `scripts/install-font.ps1` 安装），或使用 `--no-icons` 运行。
+要显示图标，请使用 [Nerd Font](https://www.nerdfonts.com/)（运行 `herossh font` 会检查并自动安装 JetBrainsMono Nerd Font，无需管理员权限），或使用 `--no-icons` 运行。
 
 ## 更新
 

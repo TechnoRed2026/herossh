@@ -44,6 +44,14 @@ type release struct {
 
 // newest first
 var changelog = []release{
+	{"1.0.9", "2026-12-12", "updater, installer and font check", []string{
+		"+ herossh update is built into the program: clean output, shows what changed, no pause at the end",
+		"+ Already on the newest commit? Nothing is rebuilt (use --force to rebuild anyway)",
+		"+ herossh font checks for JetBrainsMono Nerd Font and installs it per user; install and update check it too",
+		"+ herossh install copies the program, adds it to PATH (registry, no 1024-char limit) and offers the font",
+		"! A failed build or a broken new version never replaces the working one",
+		"! go.mod/go.sum touched by an old go mod tidy no longer block the update",
+	}},
 	{"1.0.8", "2026-12-12", "terminal window: smoother, fewer bugs", []string{
 		"+ Output is flow-controlled: cat, build logs and ls -R no longer freeze the window, and Ctrl+C reacts at once",
 		"+ Keystrokes echo without the old 4 ms delay; bursts of mouse/paste input are merged into fewer calls",

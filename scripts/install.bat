@@ -5,48 +5,44 @@ cd /d "%~dp0.."
 title HeroSSH Installer
 
 echo.
-echo   ██ HeroSSH installer
-echo   ───────────────────────────────
-where go >nul 2>&1 || (
-  echo   [x] Go not found. Install it from https://go.dev/dl/ and re-run.
-  pause & exit /b 1
-)
-for /f "tokens=3" %%v in ('go version') do echo   [*] %%v
+echo   HeroSSH installer
+echo   -------------------------------
+where go >nul 2>&1
+if errorlevel 1 goto :nogo
+for /f "tokens=3" %%v in ('go version') do echo   [*] Go %%v
 
-set "INSTALL_DIR=%LOCALAPPDATA%\Programs\HeroSSH"
-
-echo   [*] resolving modules (go mod tidy)...
-go mod tidy || goto :fail
-
-echo   [*] building herossh.exe ...
+set "LOG=%TEMP%\herossh-build.log"
 set CGO_ENABLED=0
 set GOOS=windows
-set GOARCH=amd64
-if /i "%PROCESSOR_ARCHITECTURE%"=="ARM64" set GOARCH=arm64
-go build -trimpath -ldflags "-s -w" -o herossh.exe ./cmd/herossh || goto :fail
+echo   [*] building herossh.exe (the first build downloads modules, this can take a minute)...
+go build -trimpath -ldflags "-s -w" -o herossh.exe ./cmd/herossh >"%LOG%" 2>&1
+if not errorlevel 1 goto :built
+echo   [*] resolving modules...
+go mod tidy >"%LOG%" 2>&1
+go build -trimpath -ldflags "-s -w" -o herossh.exe ./cmd/herossh >"%LOG%" 2>&1
+if errorlevel 1 goto :buildfail
 
-if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
-copy /y herossh.exe "%INSTALL_DIR%\herossh.exe" >nul || goto :fail
-echo   [+] installed to %INSTALL_DIR%
-
-rem user PATH via PowerShell (setx truncates at 1024 chars)
-powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "$d='%INSTALL_DIR%'; $p=[Environment]::GetEnvironmentVariable('Path','User'); if(-not $p){$p=''};" ^
-  "if(($p -split ';') -notcontains $d){[Environment]::SetEnvironmentVariable('Path',(($p.TrimEnd(';')+';'+$d).TrimStart(';')),'User'); Write-Host '  [+] added to user PATH'} else {Write-Host '  [=] already in PATH'}"
-
-echo.
-set "FONT=n"
-set /p FONT="  [?] install JetBrainsMono Nerd Font (per-user)? [y/N]: "
-if /i "%FONT%"=="y" powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install-font.ps1"
-
-echo.
-echo   [OK] open a NEW terminal (Windows Terminal recommended) and run:  herossh
-echo.
-pause
+:built
+rem copying, PATH and the font check are done by the program itself
+herossh.exe install %*
+if errorlevel 1 goto :fail
+call :maybepause
 exit /b 0
 
+:nogo
+echo   [x] Go not found. Install it from https://go.dev/dl/ and run this again.
+goto :fail
+:buildfail
+echo   [x] build failed:
+type "%LOG%"
 :fail
 echo.
-echo   [x] build failed.
-pause
+echo   [x] install failed.
+call :maybepause
 exit /b 1
+
+:maybepause
+rem only wait for a key when the window was opened by double-click
+if defined HEROSSH_NOPAUSE exit /b 0
+echo %cmdcmdline% | find /i "%~nx0" >nul && pause
+exit /b 0

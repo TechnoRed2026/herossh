@@ -12,7 +12,7 @@ import (
 )
 
 var (
-	version = "1.0.8"
+	version = "1.0.9"
 	build   = "dev" // set by update scripts: -X main.build=...
 )
 
@@ -60,7 +60,7 @@ func main() {
 	mcp := flag.Bool("mcp", false, "run as MCP server (stdio)")
 	gui := flag.Bool("gui", false, "internal: open GUI window for a session")
 	flag.Usage = func() {
-		fmt.Println("HeroSSH " + version + " — TUI SSH manager (Windows · Linux)\n\nusage:\n  herossh               open the manager\n  herossh <name|host>    connect directly to a saved session\n  herossh update         pull the latest source, rebuild and replace this binary\n  herossh --no-icons     ASCII icons (no Nerd Font)")
+		fmt.Println("HeroSSH " + version + " — TUI SSH manager (Windows · Linux)\n\nusage:\n  herossh               open the manager\n  herossh <name|host>    connect directly to a saved session\n  herossh update         pull the latest source, rebuild and replace this binary (--deps, --force)\n  herossh font           check for / install the JetBrainsMono Nerd Font (--check)\n  herossh install        copy this binary into place and add it to PATH\n  herossh --no-icons     ASCII icons (no Nerd Font)")
 	}
 	flag.Parse()
 	if *showVer {
@@ -86,6 +86,18 @@ func main() {
 
 	if *gui && flag.NArg() > 0 { // window host needs no data; the child session unlocks itself
 		if err := runGUI(flag.Arg(0)); err != nil {
+			fmt.Fprintln(os.Stderr, "herossh:", err)
+			os.Exit(1)
+		}
+		return
+	}
+
+	if a := flag.Arg(0); a == "install" || a == "font" { // herossh install | herossh font [name] [--check]
+		run := runInstall
+		if a == "font" {
+			run = runFont
+		}
+		if err := run(flag.Args()[1:]); err != nil {
 			fmt.Fprintln(os.Stderr, "herossh:", err)
 			os.Exit(1)
 		}

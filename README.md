@@ -62,13 +62,15 @@ Or build by hand:
 go build -trimpath -ldflags "-s -w" -o herossh ./cmd/herossh
 ```
 
-For the icons, use a [Nerd Font](https://www.nerdfonts.com/) (`scripts/install-font.ps1` helps on Windows), or run with `--no-icons`.
+For the icons, use a [Nerd Font](https://www.nerdfonts.com/). `herossh font` checks whether JetBrainsMono Nerd Font is installed and installs it for you (no admin rights); the installer does the same check. Or run with `--no-icons`.
 
 ## Update
 
 ```bash
 herossh update            # git pull + rebuild + replace the installed binary
 herossh update --deps     # also upgrade Go dependencies
+herossh update --force    # rebuild even if you are already on the newest commit
+herossh font              # check / install the JetBrainsMono Nerd Font
 ```
 
 Running the one-line install command again does the same thing. Set `HEROSSH_SRC` if your source lives somewhere else.

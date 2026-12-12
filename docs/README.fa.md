@@ -69,7 +69,7 @@ go build -trimpath -ldflags "-s -w" -o herossh ./cmd/herossh
 
 <div dir="rtl" align="right">
 
-برای نمایش آیکون‌ها از یک [Nerd Font](https://www.nerdfonts.com/) استفاده کنید (در ویندوز `scripts/install-font.ps1` کمک می‌کند) یا برنامه را با `--no-icons` اجرا کنید.
+برای نمایش آیکون‌ها از یک [Nerd Font](https://www.nerdfonts.com/) استفاده کنید (دستور `herossh font` نصب بودن JetBrainsMono Nerd Font را بررسی و بدون نیاز به دسترسی ادمین نصب می‌کند) یا برنامه را با `--no-icons` اجرا کنید.
 
 ## به‌روزرسانی
 
