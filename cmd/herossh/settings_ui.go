@@ -45,6 +45,11 @@ type release struct {
 
 // newest first
 var changelog = []release{
+	{"1.0.15", "2026-12-15", "yes/no questions and idle connections", []string{
+		"! y / n questions (overwrite, delete, upload) are answered only by y or n/esc - stray keys such as the space after a dropped path no longer cancel them",
+		"! Fixed a data race between the keyboard filter and the screen state (could drop or garble a key press)",
+		"! SFTP connections send a keep-alive every 30 s, so a pause before pressing y no longer ends in \"timeout\"",
+	}},
 	{"1.0.14", "2026-12-12", "smoother animations", []string{
 		"~ Start-up: a soft light sweeps over the logo, then the tagline and status chips fade in",
 		"~ Selection in the session list glides in instead of snapping (the old row still fades out)",

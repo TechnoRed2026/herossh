@@ -260,7 +260,7 @@ func (f *inputFilter) key(mod tea.Model, k tea.KeyMsg) tea.Msg {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if len(f.held) == 0 {
-		if m == nil || !m.dropArmed() || !candidate(k) || time.Now().Before(f.pass) {
+		if m == nil || !m.armedNow() || !candidate(k) || time.Now().Before(f.pass) {
 			return k
 		}
 		if len(k.Runes) >= 3 { // a whole chunk at once (Unix terminals without bracketed paste)
@@ -317,6 +317,18 @@ func (f *inputFilter) fire() {
 		f.arm()
 	}
 	f.mu.Unlock()
+}
+
+// armedNow is what the input goroutine asks: the value the event loop published after its last
+// Update (reading the model's own fields from here would be a data race).
+func (m *model) armedNow() bool {
+	switch m.armed.Load() {
+	case 1:
+		return true
+	case 2:
+		return false
+	}
+	return m.dropArmed() // never updated (tests)
 }
 
 // dropArmed: is a drop meaningful right now? (not while typing into a text field)

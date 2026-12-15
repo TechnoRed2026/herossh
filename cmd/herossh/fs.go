@@ -167,7 +167,30 @@ func openSFTP(s *Session) (FS, error) {
 		sc.Close()
 		return nil, fmt.Errorf("sftp subsystem: %w", err)
 	}
+	keepAlive(sc)
 	return &sftpFS{c: c, sc: sc, nm: "sftp"}, nil
+}
+
+// keepAlive pings the server every 30 s for as long as the connection lives. Firewalls, NATs and
+// sshd itself drop connections that stay quiet (you read a folder, think for a minute, press y -
+// and the next transfer fails with "timeout" / "EOF").
+func keepAlive(c *ssh.Client) {
+	gone := make(chan struct{})
+	go func() { _ = c.Wait(); close(gone) }()
+	go func() {
+		t := time.NewTicker(30 * time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-gone:
+				return
+			case <-t.C:
+				if _, _, err := c.SendRequest("keepalive@openssh.com", true, nil); err != nil {
+					return
+				}
+			}
+		}
+	}()
 }
 
 func (f *sftpFS) Name() string { return f.nm }

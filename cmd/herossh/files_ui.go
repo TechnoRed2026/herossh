@@ -60,7 +60,8 @@ type fileMgr struct {
 	pn        [2]*pane // 0 = local, 1 = remote
 	act       int
 	status    string
-	prompt    string // "", "mkdir", "rename", "delete", "overwrite", "goto", "find", "drop"
+	promptAt  time.Time // when a yes/no question was asked
+	prompt    string    // "", "mkdir", "rename", "delete", "overwrite", "goto", "find", "drop"
 	pin       textinput.Model
 	pending   []xfer // queued after overwrite confirm
 	pendVerb  string
@@ -678,7 +679,7 @@ func (m *model) runOrAsk(list []xfer, exists []string, verb string, job *dropJob
 	fm := m.fm
 	if len(exists) > 0 {
 		fm.pending, fm.pendVerb, fm.pendDrop = list, verb, job
-		fm.prompt = "overwrite"
+		fm.prompt, fm.promptAt = "overwrite", time.Now()
 		fm.setStatus(fmt.Sprintf("%d file(s) exist (%s…) - overwrite? y / n", len(exists), exists[0]), m.frame)
 		return m, nil
 	}
@@ -729,7 +730,7 @@ func dropNames(job *dropJob) string {
 func (m *model) askDrop(job *dropJob) tea.Cmd {
 	fm := m.fm
 	fm.pendDrop = job
-	fm.prompt = "drop"
+	fm.prompt, fm.promptAt = "drop", time.Now()
 	fm.act = 1
 	fm.setStatus(fmt.Sprintf("upload %s to %s:%s ? y / n", dropNames(job), fm.sess.Name, fm.pn[1].cwd), m.frame)
 	return nil
@@ -989,7 +990,7 @@ func (m *model) updateFiles(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		if len(fm.targets(p)) > 0 {
-			fm.prompt = "delete"
+			fm.prompt, fm.promptAt = "delete", time.Now()
 			fm.setStatus(fmt.Sprintf("delete %d item(s) from %s? y / n", len(fm.targets(p)), p.fsName()), m.frame)
 		}
 	}
@@ -1010,6 +1011,17 @@ func (m *model) updateFilesPrompt(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	fm := m.fm
 	p := fm.pn[fm.act]
 	yes := msg.String() == "y" || msg.String() == "Y"
+	switch fm.prompt {
+	case "overwrite", "drop", "delete":
+		// A yes/no question is only answered by y or by n / esc. Anything else is ignored: the text that
+		// follows a dropped path (a trailing space or Enter), key repeat, or a non-Latin keyboard layout
+		// used to count as "any key = cancel" and made the question vanish before it was read.
+		switch k := msg.String(); {
+		case yes, k == "n", k == "N", k == "esc", k == "q":
+		default:
+			return m, nil
+		}
+	}
 	switch fm.prompt {
 	case "overwrite", "drop":
 		kind := fm.prompt
@@ -1116,7 +1128,7 @@ func (m *model) filesKeys() [][2]string {
 	case m.fm.prompt == "find":
 		return [][2]string{{"type", "find"}, {"↑↓", "next / prev"}, {"⏎", "keep"}, {"esc", "cancel"}}
 	case m.fm.prompt != "":
-		return [][2]string{{"y", "yes"}, {"any", "cancel"}}
+		return [][2]string{{"y", "yes"}, {"n", "cancel"}}
 	case m.fm.busy:
 		return [][2]string{{"esc", "cancel transfer"}}
 	}

@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/charmbracelet/bubbles/cursor"
@@ -355,7 +356,8 @@ type model struct {
 	fontOld               string
 	themeCur              int
 	themeOld              string
-	updState              int // updChecking / updCurrent / updAvailable / updUnknown
+	armed                 atomic.Int32 // 1/2 = drop detection on/off, published for the input goroutine (0 = not tracked)
+	updState              int          // updChecking / updCurrent / updAvailable / updUnknown
 	locked                bool
 	lockIn                textinput.Model
 	lockErr               string
@@ -483,6 +485,11 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.lastMode, m.trAge = m.mode, 0 // new screen: play the transition
 	}
 	m.lastMode = m.mode
+	if m.dropArmed() { // the input filter runs on another goroutine and must not read model fields
+		m.armed.Store(1)
+	} else {
+		m.armed.Store(2)
+	}
 	return mdl, cmd
 }
 
@@ -718,6 +725,11 @@ func (m *model) updateSearch(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m *model) updateConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch k := msg.String(); k {
+	case "y", "Y", "n", "N", "esc", "q":
+	default:
+		return m, nil // stray keys (key repeat, another layout) must not cancel the question
+	}
 	m.mode = modeList
 	if s := m.selected(); s != nil && (msg.String() == "y" || msg.String() == "Y") {
 		name := s.Name
@@ -1531,7 +1543,7 @@ func (m *model) viewConfirm(h int) string {
 		Padding(1, 4).Render(
 		fg(cRed).Bold(true).Render(icon("cross")+"  Delete session?") + "\n\n" +
 			fg(cText).Render(name) + "\n\n" +
-			chip(cRed, cInk, "y") + fg(cDim).Render(" delete    ") + chip(cPanel, cText, "any") + fg(cDim).Render(" cancel"))
+			chip(cRed, cInk, "y") + fg(cDim).Render(" delete    ") + chip(cPanel, cText, "n") + fg(cDim).Render(" cancel"))
 	return lipgloss.Place(m.w, h, lipgloss.Center, lipgloss.Center, box)
 }
 
@@ -1545,7 +1557,7 @@ func (m *model) footerKeys() [][2]string {
 	case modeSearch:
 		return [][2]string{{"type", "filter"}, {"⏎", "done"}, {"esc", "clear"}}
 	case modeConfirm:
-		return [][2]string{{"y", "delete"}, {"any", "cancel"}}
+		return [][2]string{{"y", "delete"}, {"n", "cancel"}}
 	case modeTheme:
 		return [][2]string{{"↑↓", "preview"}, {"⏎", "apply"}, {"esc", "cancel"}}
 	case modeFiles:
