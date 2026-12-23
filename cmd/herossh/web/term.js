@@ -125,7 +125,7 @@ function makeTab(s, title) {
 
   term.onData(d => onTyped(t, d));
   term.onBinary(d => sendKeys(t, Uint8Array.from(d, ch => ch.charCodeAt(0) & 255)));
-  term.onWriteParsed(() => suggestSoon(t));
+  term.onWriteParsed(() => { t.lastOut = Date.now(); suggestSoon(t); });
   term.onResize(({cols, rows}) => { if (t.id) rpc('termResize', {term: t.id, cols, rows}).catch(() => {}); });
   term.onScroll(() => hideSuggest(t));
   term.attachCustomKeyEventHandler(ev => {

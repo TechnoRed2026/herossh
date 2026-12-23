@@ -7,11 +7,13 @@ const PROVIDERS = {
   openai: {name: 'ChatGPT', keys: 'https://platform.openai.com/api-keys', hint: 'sk-...'},
   custom: {name: 'Custom', hint: 'Leave empty if it needs none'},
 };
-const chat = {messages: [], setup: false, cfg: null, busy: null, screen: false};
+// messages is what the panel shows; history is what the model is sent, which also holds its
+// tool requests and their results. allowed: terminals the user let the assistant type into.
+const chat = {messages: [], history: [], allowed: new Set(), setup: false, cfg: null, busy: null, screen: false};
 
 function resetAI() {
   chat.busy?.abort();
-  Object.assign(chat, {messages: [], setup: false, cfg: null, busy: null, screen: false});
+  Object.assign(chat, {messages: [], history: [], allowed: new Set(), setup: false, cfg: null, busy: null, screen: false, draw: null});
 }
 
 const aiPanel = () => document.getElementById('ai');
@@ -43,7 +45,7 @@ function drawAI() {
     h('b', {}, chat.setup ? 'Set up the helper' : 'Ask AI'),
     chat.setup ? null : h('span', {class: 'model', title: p.model}, `${PROVIDERS[active].name}, ${p.model}`),
     h('span', {class: 'sp'}),
-    chat.setup || !chat.messages.length ? null : iconBtn('trash', 'Clear the chat', () => { chat.busy?.abort(); chat.messages = []; drawAI(); }),
+    chat.setup || !chat.messages.length ? null : iconBtn('trash', 'Clear the chat', () => { chat.busy?.abort(); chat.messages = []; chat.history = []; chat.allowed = new Set(); drawAI(); }),
     chat.setup ? null : iconBtn('sliders', 'Provider and API key', () => { chat.setup = true; drawAI(); }),
     iconBtn('close', 'Close the panel', () => { box.hidden = true; }));
   box.replaceChildren(head, ...(chat.setup ? setupView() : chatView()));
@@ -87,6 +89,8 @@ function setupView() {
         await save();
         chat.cfg = await rpc('aiGet');
         if (!chat.cfg.providers[provider].ready) throw new Error('Add your API key.');
+        chat.busy?.abort();
+        chat.history = [];
         chat.setup = false;
         drawAI();
       } catch (e) { err.textContent = e.message; }
@@ -104,7 +108,7 @@ function setupView() {
         chat.cfg = await rpc('aiGet'); draw();
       }, 'quiet danger') : null),
       picks, err,
-      h('p', {class: 'note'}, `Your key is encrypted on this computer and sent only to ${provider === 'custom' ? 'the address above' : info.name + "'s API"}. What you type here goes to them too. Server passwords and keys never do.`),
+      h('p', {class: 'note'}, `Your key is encrypted on this computer and sent only to ${provider === 'custom' ? 'the address above' : info.name + "'s API"}. What you type here goes to them too, and what the assistant reads on a server when you let it. Your saved server passwords and keys never do.`),
       h('div', {class: 'row end'}, chat.cfg.providers[chat.cfg.active].ready ? btn('Back to chat', () => { chat.setup = false; drawAI(); }, 'quiet') : null,
         h('button', {type: 'submit', class: 'btn primary'}, 'Save and chat')));
   };
@@ -151,19 +155,29 @@ function codeBlock(code, lang) {
 
 function chatView() {
   const log = h('div', {class: 'log', 'aria-live': 'polite'});
-  const bubble = m => h('div', {class: 'msg ' + m.role + (m.error ? ' bad' : '')}, ...(m.role === 'user' ? [m.content] : m.content ? rich(m.content) : [h('span', {class: 'typing'}, 'Thinking')]),
+  const bubble = m => m.role === 'tool' ? toolCard(m) : h('div', {class: 'msg ' + m.role},
+    ...(m.role === 'user' ? [m.content] : m.content ? rich(m.content) : m.pending ? [h('span', {class: 'typing'}, 'Thinking')] : []),
     m.error ? h('div', {class: 'err'}, m.error) : null);
-  if (chat.messages.length) log.append(...chat.messages.map(bubble));
-  else log.append(h('div', {class: 'starters'}, h('p', {}, 'Ask about SSH, Linux or this app.'),
-    ...['How do I sign in with a key instead of a password?', 'The disk is almost full. How do I find what uses it?', 'How do I add my server here?'].map(q => btn(q, () => sendChat(q), 'starter'))));
+  // cards and answers keep their element until they change, so an opened output stays open
+  const fill = () => {
+    if (!chat.messages.length) return log.replaceChildren(h('div', {class: 'starters'},
+      h('p', {}, 'Ask about SSH and Linux, or say what to do on the server in your open terminal.'),
+      ...['Check why the disk is full', 'Show what is using the most memory', 'How do I sign in with a key instead of a password?'].map(q => btn(q, () => sendChat(q), 'starter'))));
+    const top = log.scrollTop;
+    log.replaceChildren(...chat.messages.map(m => {
+      if (!m.el || m.dirty) { m.el = bubble(m); m.dirty = false; }
+      return m.el;
+    }));
+    log.scrollTop = top;
+  };
+  fill();
   chat.draw = () => {
-    const at = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
-    if (log.querySelector('.starters')) log.replaceChildren();
-    while (log.children.length > chat.messages.length) log.lastChild.remove();
-    chat.messages.forEach((m, i) => { if (i >= log.children.length) log.append(bubble(m)); else if (i === chat.messages.length - 1) log.children[i].replaceWith(bubble(m)); });
+    if (!log.isConnected) return;
+    const at = log.scrollHeight - log.scrollTop - log.clientHeight < 80;
+    fill();
     if (at) log.scrollTop = log.scrollHeight;
   };
-  const input = h('textarea', {rows: 3, placeholder: 'Ask a question', 'aria-label': 'Question', value: chat.draft || '',
+  const input = h('textarea', {rows: 3, placeholder: 'Ask, or say what to do', 'aria-label': 'Question', value: chat.draft || '',
     oninput: () => chat.draft = input.value,
     onkeydown: ev => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); submit(); } }});
   const submit = () => {
@@ -174,9 +188,8 @@ function chatView() {
   };
   const share = h('input', {type: 'checkbox', checked: chat.screen, onchange: e => chat.screen = e.target.checked});
   const sendButton = chat.busy ? btn('Stop', () => chat.busy?.abort(), '', 'stop', {id: 'stop'}) : btn('Send', submit, 'primary', 'send', {id: 'send'});
-  chat.setBusy = () => drawAI();
-  requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; if (!document.querySelector('.veil')) input.focus(); });
-  return [log, h('div', {class: 'ask'}, input, h('div', {class: 'row'},
+  requestAnimationFrame(() => { log.scrollTop = log.scrollHeight; if (!document.querySelector('.veil') && !waitingForUser()) input.focus(); });
+  return [log, h('div', {class: 'ask'}, modePicker(chat.cfg.permission), input, h('div', {class: 'row'},
     tabs.length ? h('label', {class: 'check', title: 'Sends the visible terminal text with your question'}, share, 'Include terminal screen') : null,
     h('span', {class: 'sp'}), sendButton))];
 }
@@ -188,44 +201,6 @@ function screenText() {
   const buf = t.term.buffer.active, lines = [];
   for (let y = buf.viewportY; y < buf.viewportY + t.term.rows; y++) lines.push(buf.getLine(y)?.translateToString(true) || '');
   return lines.join('\n').trim();
-}
-
-async function sendChat(question) {
-  if (chat.busy) return;
-  const answer = {role: 'assistant', content: ''};
-  const history = chat.messages.filter(m => !m.error && m.content).map(m => ({role: m.role, content: m.content}));
-  history.push({role: 'user', content: question});
-  chat.messages.push({role: 'user', content: question}, answer);
-  const stop = new AbortController();
-  chat.busy = stop;
-  const screen = chat.screen ? screenText() : '';
-  drawAI();
-  let timer = 0;
-  const paint = () => { if (!timer) timer = setTimeout(() => { timer = 0; if (chat.messages.includes(answer)) chat.draw(); }, 60); };
-  try {
-    const res = await fetch('/ai/chat', {method: 'POST', headers: {'X-Herossh-Token': token}, signal: stop.signal, body: JSON.stringify({messages: history, screen})});
-    if (!res.ok) throw new Error('This page is out of date. Open HeroSSH again.');
-    const reader = res.body.getReader(), dec = new TextDecoder();
-    let buf = '';
-    for (;;) {
-      const {done, value} = await reader.read();
-      if (done) break;
-      buf += dec.decode(value, {stream: true});
-      let nl;
-      while ((nl = buf.indexOf('\n')) >= 0) {
-        const line = JSON.parse(buf.slice(0, nl));
-        buf = buf.slice(nl + 1);
-        if (line.t) answer.content += line.t;
-        if (line.error) answer.error = line.error;
-      }
-      paint();
-    }
-  } catch (e) {
-    answer.error = stop.signal.aborted ? 'Stopped.' : e.message;
-  }
-  clearTimeout(timer);
-  if (chat.busy === stop) chat.busy = null;
-  drawAI();
 }
 
 // every script is loaded: start

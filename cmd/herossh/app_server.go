@@ -78,11 +78,11 @@ func appHandler(a *appAPI, addr, token string, quit func()) http.Handler {
 			return
 		}
 		var in aiChatInput
-		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&in); err != nil {
+		if err := json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(&in); err != nil {
 			reply(w, nil, err)
 			return
 		}
-		// one JSON object per line: {"t": text}, then {"done": true} or {"error": why}
+		// one JSON object per line: {"t": text}, then {"turn": ...} or {"error": why}
 		w.Header().Set("Content-Type", "application/x-ndjson")
 		enc := json.NewEncoder(w)
 		send := func(v any) error {
@@ -94,7 +94,8 @@ func appHandler(a *appAPI, addr, token string, quit func()) http.Handler {
 			}
 			return nil
 		}
-		if err := a.aiChat(r.Context(), in, func(t string) error { return send(map[string]string{"t": t}) }); err != nil {
+		turn, err := a.aiChat(r.Context(), in, func(t string) error { return send(map[string]string{"t": t}) })
+		if err != nil {
 			msg := err.Error()
 			if strings.Contains(msg, "context canceled") {
 				return
@@ -102,7 +103,7 @@ func appHandler(a *appAPI, addr, token string, quit func()) http.Handler {
 			_ = send(map[string]string{"error": msg})
 			return
 		}
-		_ = send(map[string]bool{"done": true})
+		_ = send(map[string]any{"turn": turn})
 	})
 	mux.HandleFunc("/rpc", func(w http.ResponseWriter, r *http.Request) {
 		if !allowed(w, r) {
@@ -168,6 +169,9 @@ var termJS []byte
 //go:embed web/ai.js
 var aiJS []byte
 
+//go:embed web/agent.js
+var agentJS []byte
+
 //go:embed web/update.js
 var updateJS []byte
 
@@ -175,7 +179,7 @@ func appAssets() map[string]appAsset {
 	const js, css = "text/javascript; charset=utf-8", "text/css; charset=utf-8"
 	m := map[string]appAsset{
 		"/app.css": {css, appCSS}, "/app.js": {js, appJS}, "/files.js": {js, filesJS}, "/settings.js": {js, settingsJS},
-		"/term.js": {js, termJS}, "/ai.js": {js, aiJS}, "/update.js": {js, updateJS},
+		"/term.js": {js, termJS}, "/ai.js": {js, aiJS}, "/update.js": {js, updateJS}, "/agent.js": {js, agentJS},
 		"/icon.png":  {"image/png", iconPNG},
 		"/xterm.css": {css, []byte(xtermCSS)}, "/xterm.js": {js, []byte(xtermJS)},
 	}

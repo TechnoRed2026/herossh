@@ -45,6 +45,12 @@ type release struct {
 
 // newest first
 var changelog = []release{
+	{"1.0.20", "2026-12-23", "the assistant can work in your terminal", []string{
+		"+ Ask AI can now use your open terminal tab: check, sendcmd and receive",
+		"+ It can read, change and delete files on that server: checkfile, editfile and removefile",
+		"+ A permission prompt for its steps, with three modes: Ask, Auto and Full",
+		"+ Changes it makes to files can be undone from the chat",
+	}},
 	{"1.0.19", "2026-12-23", "a roomier window, terminal title bars and updates", []string{
 		"~ More space everywhere in the graphical interface",
 		"+ A title bar above every terminal with the server, the address and its actions",

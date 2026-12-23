@@ -113,6 +113,13 @@ func fakeShell(ch ssh.Channel) {
 				default:
 					_, _ = ch.Write([]byte("ran: " + cmd + "\r\n" + prompt))
 				}
+			case b == 0x15: // Ctrl+U clears the line
+				for range line {
+					if !hidden {
+						_, _ = ch.Write([]byte("\b \b"))
+					}
+				}
+				line = line[:0]
 			case b == 0x7f:
 				if len(line) > 0 {
 					line = line[:len(line)-1]

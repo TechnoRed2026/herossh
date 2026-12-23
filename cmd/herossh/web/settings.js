@@ -138,6 +138,7 @@ const PAGES = {
       await rpc('historyClear').then(() => { history_ = []; toast('Cleared.'); }).catch(fail);
     })),
     h('h2', {}, 'AI assistant'),
+    opt('What the assistant may do', 'It can type in your open terminal and read, change and delete files there.', modePicker(), true),
     opt('Claude, ChatGPT or your own provider', 'Add an API key and pick a model.', btn('Open setup', () => openAI(true), 'primary', 'chat')),
   ],
   tui: () => [

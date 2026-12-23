@@ -26,8 +26,9 @@ type appAPI struct {
 	pending map[string]*untrustedHostKey // host keys waiting for the user's decision
 	terms   map[string]*appTerm
 
-	upd  appUpdate
-	open func(name string) error // opens a terminal window
+	upd   appUpdate
+	undos map[string]agentUndoInfo // guarded by connMu
+	open  func(name string) error  // opens a terminal window
 }
 
 func newAppAPI() *appAPI {
@@ -306,7 +307,7 @@ func (a *appAPI) Call(method string, raw json.RawMessage) (any, error) {
 		ID, Pass, Current, Next, Path, Conn, User, Host, Fingerprint, From, To, Name, NewName, Job string
 		FromPath, ToPath                                                                           string
 		Index, Cols, Rows                                                                          int
-		Term, Cmd, Provider, URL                                                                   string
+		Term, Cmd, Provider, URL, Mode, Undo                                                       string
 		Overwrite                                                                                  bool
 		Items                                                                                      []appItem
 	}
@@ -400,6 +401,22 @@ func (a *appAPI) Call(method string, raw json.RawMessage) (any, error) {
 		return nil, a.restartApp()
 	case "releases":
 		return appReleases(6), nil
+	case "agentGate":
+		var in agentStep
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return nil, err
+		}
+		return a.agentGate(in)
+	case "agentMode":
+		return nil, a.agentMode(p.Mode)
+	case "agentFile":
+		var in agentFileInput
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return nil, err
+		}
+		return a.agentFile(in)
+	case "agentUndo":
+		return nil, a.agentUndoStep(p.Undo)
 	case "aiGet":
 		return a.aiGet(), nil
 	case "aiSave":

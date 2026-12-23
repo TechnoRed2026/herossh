@@ -177,7 +177,7 @@ func TestAppAssistant(t *testing.T) {
 	a := newAppAPI()
 	ask := func() (string, error) {
 		var out strings.Builder
-		err := a.aiChat(context.Background(), aiChatInput{Messages: []aiMessage{{"user", "disk?"}}, Screen: "$ "},
+		_, err := a.aiChat(context.Background(), aiChatInput{Messages: []aiEntry{{Role: "user", Content: "disk?"}}},
 			func(s string) error { out.WriteString(s); return nil })
 		return out.String(), err
 	}
@@ -215,7 +215,7 @@ func TestAppAssistant(t *testing.T) {
 		}
 	}
 	// an answer that stops half way is an error, not a short answer
-	err := readAIStream(strings.NewReader("data: {\"choices\":[{\"delta\":{\"content\":\"hal\"}}]}\n"), func(string) error { return nil })
+	_, err := readAIStream(strings.NewReader("data: {\"choices\":[{\"delta\":{\"content\":\"hal\"}}]}\n"), "openai", func(string) error { return nil })
 	if err == nil {
 		t.Fatal("a cut stream passed")
 	}

@@ -195,6 +195,26 @@ main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
 .starters p{margin:0 0 10px;color:var(--dim)}
 .starters .btn{display:block;width:100%;height:auto;white-space:normal;text-align:left;padding:8px 12px;margin-bottom:8px;user-select:none}
 .ask{border-top:1px solid var(--line);padding:16px}
+.mode{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-bottom:12px}
+.mode small{color:var(--dim);font-size:12px;line-height:1.45}
+.mode small.bad{color:var(--danger)}
+.tool{flex:none;border:1px solid var(--line2);border-radius:10px;background:var(--bg);overflow:hidden;user-select:text}
+.tool.is-ask{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.thd{display:flex;align-items:baseline;gap:10px;padding:10px 14px}
+.thd b{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
+.tst{color:var(--faint);font-size:12px;white-space:nowrap}
+.tool.is-ask .tst{color:var(--accent);font-weight:600}
+.tool.is-done .tst{color:var(--ok)}
+.tool.is-failed .tst,.tool.is-denied .tst{color:var(--danger)}
+.tool .why,.tool .tnote{margin:0;padding:0 14px 10px;color:var(--dim);font-size:13px;overflow-wrap:anywhere}
+.tool pre{margin:0;padding:9px 14px;max-height:180px;overflow:auto;border-top:1px solid var(--line);font:12px/1.55 var(--mono);white-space:pre-wrap;word-break:break-all}
+.tool pre.old{background:color-mix(in srgb,var(--danger) 13%,transparent)}
+.tool pre.new{background:color-mix(in srgb,var(--ok) 13%,transparent)}
+.tool .risk{margin:0;padding:8px 14px;border-top:1px solid var(--line);color:var(--danger);font-size:12px}
+.tool .row{border-top:1px solid var(--line);padding:8px 10px;gap:8px}
+.tool details{border-top:1px solid var(--line)}
+.tool summary{padding:7px 14px;cursor:pointer;color:var(--dim);font-size:12px}
+.tool details pre{max-height:240px}
 .ask textarea{width:100%;resize:none;background:var(--bg);color:var(--text);border:1px solid var(--line2);border-radius:6px;padding:8px 10px;font:inherit;margin-bottom:6px}
 .ask textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
 .ask .check{margin:0;gap:6px;color:var(--dim);font-size:12px}
