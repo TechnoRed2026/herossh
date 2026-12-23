@@ -107,6 +107,7 @@ An SSH manager in a window: your servers in a sidebar, terminals in tabs, quick 
 
 - **Command suggestions** appear while you type at a shell prompt, from commands you ran before and common ones; the right arrow takes the top one, and `Ctrl+Shift+Space` opens the full list. Typed commands are kept encrypted on your computer; lines that look like they hold a password or key are skipped, and you can turn this off in Settings.
 - **Ask AI** is a side panel for Claude, ChatGPT or any provider with an OpenAI-style or Claude-style API (OpenRouter, DeepSeek, Ollama and so on). Add your API key and pick a model there. The key is stored encrypted and sent only to that provider. Only what you type is sent, plus the terminal screen if you tick the box. It never runs a command: you insert it and press Enter yourself.
+- **Updates** are under Settings: check for a newer version, see what changed, install it and restart without leaving the window.
 
 On Windows it is its own window (WebView2). Closing it stops running transfers. On Linux it opens in your web browser; keep the `herossh gui` command running, and stop it with Ctrl+C or **Quit**. It only listens on your own computer, and the address carries a random key.
 

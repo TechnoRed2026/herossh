@@ -26,6 +26,7 @@ type appAPI struct {
 	pending map[string]*untrustedHostKey // host keys waiting for the user's decision
 	terms   map[string]*appTerm
 
+	upd  appUpdate
 	open func(name string) error // opens a terminal window
 }
 
@@ -227,7 +228,7 @@ func (a *appAPI) state() (any, error) {
 	}
 	hasProxyPass := cfg.GProxyPass != ""
 	cfg.GProxyPass = ""
-	out := map[string]any{"version": version, "settings": cfg, "hasProxyPass": hasProxyPass, "themes": th,
+	out := map[string]any{"version": version, "build": build, "settings": cfg, "hasProxyPass": hasProxyPass, "themes": th,
 		"importSources": src, "hasDrives": hasDrives, "fonts": installedFonts(), "locked": false, "encrypted": false, "sessions": []appSession{}}
 	st, err := a.store()
 	if errors.Is(err, errLocked) {
@@ -389,6 +390,16 @@ func (a *appAPI) Call(method string, raw json.RawMessage) (any, error) {
 			return nil, errors.New("only web links can be opened")
 		}
 		return nil, openURL(p.URL)
+	case "updateCheck":
+		return a.updateCheck(), nil
+	case "updateStart":
+		return nil, a.updateStart()
+	case "updateStatus":
+		return a.updateStatus(), nil
+	case "restart":
+		return nil, a.restartApp()
+	case "releases":
+		return appReleases(6), nil
 	case "aiGet":
 		return a.aiGet(), nil
 	case "aiSave":

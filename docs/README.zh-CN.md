@@ -100,6 +100,7 @@ herossh gui
 
 - **命令建议**：在命令行输入时显示，按右方向键采用第一条，`Ctrl+Shift+Space` 打开完整列表。输入过的命令加密保存在本机，可在设置中关闭。
 - **Ask AI** 侧边面板：支持 Claude、ChatGPT，或任何兼容其 API 的服务（OpenRouter、DeepSeek、Ollama 等）。在面板中填入 API 密钥并选择模型。密钥加密保存，只发送给该服务。它不会自动执行任何命令。
+- **更新**在 Settings 中：检查新版本、查看改动、安装并在窗口内重启。
 
 在 Windows 上它是独立窗口（WebView2），关闭窗口会停止正在进行的传输。在 Linux 上它在浏览器中打开；请保持 `herossh gui` 命令运行，用 Ctrl+C 或 **Quit** 按钮停止。它只监听本机，网址中带有随机密钥。
 

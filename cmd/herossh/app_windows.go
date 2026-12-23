@@ -47,14 +47,19 @@ func appWindow() error {
 			"--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows")
 	}
 	_ = os.MkdirAll(data, 0o700)
+	waitForOldWindow()
+	width, height, full := windowSize()
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		DataPath:      data,
-		WindowOptions: webview2.WindowOptions{Title: "HeroSSH", Width: 1320, Height: 820, Center: true},
+		WindowOptions: webview2.WindowOptions{Title: "HeroSSH", Width: width, Height: height, Center: true},
 	})
 	if w == nil {
 		return errors.New("WebView2 runtime not found (install Microsoft Edge WebView2)")
 	}
 	defer w.Destroy()
+	if full {
+		_, _, _ = windows.NewLazySystemDLL("user32.dll").NewProc("ShowWindow").Call(uintptr(w.Window()), 3) // SW_MAXIMIZE
+	}
 	setWindowIcon(w.Window())
 	setTitleBar(w.Window(), LoadSettings().AppMode)
 	url, stop, err := startApp(newAppAPI(), func() { w.Dispatch(func() { w.Terminate() }) })
@@ -65,6 +70,33 @@ func appWindow() error {
 	w.Navigate(url)
 	w.Run()
 	return nil
+}
+
+// windowSize tells Windows that this program draws at the screen's real resolution, then picks a
+// size for the display scaling in use. Without the first step Windows stretches the window and the
+// page inside is scaled a second time, which leaves everything squeezed. full asks for a
+// maximized window because the screen is too small for the usual size.
+func windowSize() (width, height uint, full bool) {
+	user32 := windows.NewLazySystemDLL("user32.dll")
+	if p := user32.NewProc("SetProcessDpiAwarenessContext"); p.Find() == nil {
+		_, _, _ = p.Call(^uintptr(3)) // -4: per monitor, version 2
+	}
+	dpi := uintptr(96)
+	if p := user32.NewProc("GetDpiForSystem"); p.Find() == nil {
+		if v, _, _ := p.Call(); v >= 96 {
+			dpi = v
+		}
+	}
+	width, height = uint(1420*dpi/96), uint(900*dpi/96)
+	var area struct{ left, top, right, bottom int32 }
+	ok, _, _ := user32.NewProc("SystemParametersInfoW").Call(0x30, 0, uintptr(unsafe.Pointer(&area)), 0) // SPI_GETWORKAREA
+	if ok != 0 {
+		w, h := uint(area.right-area.left), uint(area.bottom-area.top)
+		if width >= w || height >= h {
+			width, height, full = min(width, w), min(height, h), true
+		}
+	}
+	return width, height, full
 }
 
 // setTitleBar makes the window's title bar dark or light like the page under it.

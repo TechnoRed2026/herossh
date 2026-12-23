@@ -14,6 +14,7 @@ import (
 func runApp() error {
 	done := make(chan os.Signal, 1)
 	signal.Notify(done, os.Interrupt, syscall.SIGTERM)
+	waitForOldWindow()
 	url, stop, err := startApp(newAppAPI(), func() { done <- os.Interrupt })
 	if err != nil {
 		return err

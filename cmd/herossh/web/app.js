@@ -209,6 +209,10 @@ function buildShell() {
       h('div', {class: 'brand'}, h('img', {src: '/icon.png', alt: ''}), h('b', {}, 'HeroSSH'), h('span', {class: 'ver'}, S.version)),
       h('div', {class: 'search'}, icon('search'), search),
       h('div', {id: 'hosts', 'aria-label': 'Servers'}),
+      h('button', {type: 'button', class: 'btn updnote', id: 'updnote', hidden: true, onclick: async () => {
+        section = 'updates';
+        if (view !== 'settings') await show('settings'); else render();
+      }}, icon('refresh'), 'Update available'),
       h('div', {class: 'sidefoot'},
         btn('New server', () => editSession(null), 'primary', 'plus', {id: 'new'}),
         iconBtn('import', 'Import servers', importDialog),
@@ -230,6 +234,7 @@ function matching() {
 function drawSide() {
   const box = document.getElementById('hosts');
   if (!box) return;
+  document.getElementById('updnote').hidden = !updateReady();
   const scroll = box.scrollTop, had = box.contains(document.activeElement) && document.activeElement.dataset.id;
   const list = matching();
   const groups = new Map();
@@ -291,7 +296,7 @@ function drawTabs() {
       h('button', {type: 'button', class: 'tab', 'aria-current': String(view === 'term' && activeTab === t), onclick: () => showTab(t)},
         h('i', {class: 'dot' + (t.id ? ' on' : '')}), h('span', {}, t.title)),
       iconBtn('close', 'Close ' + t.title, () => closeTab(t))))),
-    h('button', {type: 'button', class: 'tab', 'data-tab': 'settings', 'aria-current': String(view === 'settings'), title: 'Settings', 'aria-label': 'Settings', onclick: () => show('settings')}, icon('sliders')),
+    h('button', {type: 'button', class: 'tab' + (updateReady() ? ' hasnew' : ''), 'data-tab': 'settings', 'aria-current': String(view === 'settings'), title: 'Settings', 'aria-label': 'Settings', onclick: () => show('settings')}, icon('sliders')),
     btn('Ask AI', () => toggleAI(), 'askai', 'chat', {id: 'askai'}));
 }
 

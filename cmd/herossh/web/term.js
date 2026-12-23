@@ -89,6 +89,12 @@ function makeTab(s, title) {
 
   const t = {sid: s.id, title, term, fit, find, id: '', gen: 0, line: '', known: true, sugg: [], pick: 0, muted: false, out: '', sending: false};
   const state = h('span', {class: 'tstate'}, 'Connecting');
+  const dot = h('i', {class: 'dot'}), shell = h('span', {class: 'tshell'});
+  const power = btn('Disconnect', async () => {
+    if (!t.id) return connectTab(t);
+    if (await confirmBox('Disconnect', `The session on ${t.title} will end. The tab stays open.`, 'Disconnect', true)) rpc('termClose', {term: t.id}).catch(fail);
+  }, 'quiet', 'unplug');
+  const session = () => S.sessions.find(x => x.id === t.sid);
   const findBox = h('input', {type: 'text', placeholder: 'Find in terminal', 'aria-label': 'Find in terminal', spellcheck: false,
     onkeydown: ev => {
       if (ev.key === 'Enter') ev.shiftKey ? find.findPrevious(findBox.value) : find.findNext(findBox.value);
@@ -102,14 +108,20 @@ function makeTab(s, title) {
   const screen = h('div', {class: 'screen'});
   const openFind = () => { findBar.hidden = false; findBox.focus(); findBox.select(); };
   t.el = h('div', {class: 'term', hidden: true},
-    h('div', {class: 'screenwrap'}, screen, findBar, pop),
-    h('div', {class: 'tbar'},
-      state, h('span', {class: 'sp'}),
-      btn('Commands', () => commandPicker(t), 'quiet', 'list', {title: 'Your commands and common ones (Ctrl+Shift+Space)'}),
-      btn('Find', openFind, 'quiet', 'search', {title: 'Ctrl+Shift+F'}),
-      btn('Files', () => { const x = S.sessions.find(x => x.id === t.sid); if (x) openFiles(x); }, 'quiet', 'folder')));
+    h('header', {class: 'thead'},
+      dot,
+      h('div', {class: 'ttl'}, h('h2', {}, title), h('div', {}, state, shell)),
+      h('div', {class: 'tacts'},
+        btn('Commands', () => commandPicker(t), 'quiet', 'list', {title: 'Your commands and common ones (Ctrl+Shift+Space)'}),
+        btn('Find', openFind, 'quiet', 'search', {title: 'Find in terminal (Ctrl+Shift+F)'}),
+        btn('Files', () => { const x = session(); if (x) openFiles(x); }, 'quiet', 'folder', {title: 'Browse files on this server'}),
+        btn('New tab', () => { const x = session(); if (x) openTerminal(x); }, 'quiet', 'plus', {title: 'Another terminal on this server'}),
+        power)),
+    h('div', {class: 'screenwrap'}, screen, findBar, pop));
   t.el.style.setProperty('--termbg', term.options.theme.background);
-  Object.assign(t, {screen, pop, state});
+  Object.assign(t, {screen, pop, state, dot, shell, power});
+  // the shell's own title, often the current folder; it comes from the server, so it is only ever text
+  term.onTitleChange(x => { shell.textContent = x.slice(0, 160); shell.title = shell.textContent; });
 
   term.onData(d => onTyped(t, d));
   term.onBinary(d => sendKeys(t, Uint8Array.from(d, ch => ch.charCodeAt(0) & 255)));
@@ -136,7 +148,7 @@ function makeTab(s, title) {
     menu(ev, [{label: 'Copy', icon: 'copy', disabled: !term.hasSelection(), run: () => copyText(term.getSelection())},
       {label: 'Paste', icon: 'import', run: () => pasteInto(t)}]);
   });
-  new ResizeObserver(() => fitTab(t)).observe(screen);
+  new ResizeObserver(() => fitTab(t)).observe(t.screen);
   return t;
 }
 
@@ -196,7 +208,15 @@ function dropTabs() {
   if (view === 'term') view = 'home';
 }
 
-const setState = (t, text) => { t.state.textContent = text; drawTabs(); drawSide(); };
+function setState(t, text) {
+  t.state.textContent = text;
+  t.dot.classList.toggle('on', !!t.id);
+  t.power.replaceChildren(icon('unplug'), t.id ? 'Disconnect' : 'Reconnect');
+  t.power.title = t.id ? 'End this session' : 'Connect again';
+  t.power.disabled = text === 'Connecting';
+  if (!t.id) t.shell.textContent = '';
+  drawTabs(); drawSide();
+}
 
 async function connectTab(t) {
   const s = S.sessions.find(x => x.id === t.sid);
@@ -217,7 +237,7 @@ async function connectTab(t) {
   if (stale()) { if (r?.term) rpc('termClose', {term: r.term}).catch(() => {}); return; }
   if (!r) return ended('Cancelled.');
   t.id = r.term; t.line = ''; t.known = true; t.muted = false;
-  setState(t, `${s.user || S.settings.default_user || ''}${s.user || S.settings.default_user ? '@' : ''}${s.host}`);
+  setState(t, `${s.user || S.settings.default_user || ''}${s.user || S.settings.default_user ? '@' : ''}${address(s)}`);
   if (!t.el.hidden && view === 'term') t.term.focus();
   t.term.write('\x1b[2J\x1b[H');
   try {

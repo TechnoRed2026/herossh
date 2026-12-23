@@ -168,11 +168,15 @@ var termJS []byte
 //go:embed web/ai.js
 var aiJS []byte
 
+//go:embed web/update.js
+var updateJS []byte
+
 func appAssets() map[string]appAsset {
 	const js, css = "text/javascript; charset=utf-8", "text/css; charset=utf-8"
 	m := map[string]appAsset{
 		"/app.css": {css, appCSS}, "/app.js": {js, appJS}, "/files.js": {js, filesJS}, "/settings.js": {js, settingsJS},
-		"/term.js": {js, termJS}, "/ai.js": {js, aiJS}, "/icon.png": {"image/png", iconPNG},
+		"/term.js": {js, termJS}, "/ai.js": {js, aiJS}, "/update.js": {js, updateJS},
+		"/icon.png":  {"image/png", iconPNG},
 		"/xterm.css": {css, []byte(xtermCSS)}, "/xterm.js": {js, []byte(xtermJS)},
 	}
 	for name, src := range map[string]string{"fit": fitJS, "webgl": webglJS, "unicode11": uni11JS, "web-links": linksJS, "search": searchJS} {

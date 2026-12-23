@@ -45,6 +45,13 @@ type release struct {
 
 // newest first
 var changelog = []release{
+	{"1.0.19", "2026-12-23", "a roomier window, terminal title bars and updates", []string{
+		"~ More space everywhere in the graphical interface",
+		"+ A title bar above every terminal with the server, the address and its actions",
+		"+ Updates page: check, see what changed, update and restart from the window",
+		"! Sharp and correctly sized on Windows with display scaling",
+		"! Terminals now follow the size of the window",
+	}},
 	{"1.0.18", "2026-12-23", "terminals, suggestions and an AI helper in the window", []string{
 		"+ Terminal tabs inside the window, with a server list on the side and quick connect",
 		"+ Command suggestions while you type, from your own commands and common ones",

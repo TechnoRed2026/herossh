@@ -230,3 +230,5 @@ async function sendChat(question) {
 
 // every script is loaded: start
 refresh().then(() => { if (!S.locked) loadCommands(); }).catch(fail);
+// look once for a newer version, after the window has had time to appear
+setTimeout(() => { if (S && !upd.check) checkUpdate(); }, 2500);
