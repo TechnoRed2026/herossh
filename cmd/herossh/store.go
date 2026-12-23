@@ -154,6 +154,21 @@ func dedupKey(x Session) string {
 	return strings.ToLower(x.Host) + ":" + strconv.Itoa(p) + ":" + strings.ToLower(x.User)
 }
 
+// Find looks a session up by ID, then by name or host.
+func (s *Store) Find(q string) (Session, bool) {
+	for _, x := range s.Sessions {
+		if x.ID != "" && x.ID == q {
+			return x, true
+		}
+	}
+	for _, x := range s.Sessions {
+		if strings.EqualFold(x.Name, q) || strings.EqualFold(x.Host, q) {
+			return x, true
+		}
+	}
+	return Session{}, false
+}
+
 // Merge adds imported sessions, skipping duplicates (host+port+user).
 func (s *Store) Merge(in []Session) int {
 	seen := map[string]bool{}

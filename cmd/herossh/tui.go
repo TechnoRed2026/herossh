@@ -863,19 +863,7 @@ func (f *form) apply() (Session, error) {
 		s.Proto = ""
 	}
 	s.Name, s.Group, s.Host, s.User = f.val("name"), f.val("group"), f.val("host"), f.val("user")
-	if i := strings.LastIndex(s.Host, "@"); i >= 0 {
-		if s.User == "" {
-			s.User = s.Host[:i]
-		}
-		s.Host = s.Host[i+1:]
-	}
-	if s.Host == "" {
-		return s, fmt.Errorf("host is required")
-	}
-	s.Port = 22
-	if s.Proto == "ftp" || s.Proto == "ftps" {
-		s.Port = 21
-	}
+	s.Port = 0
 	if v := f.val("port"); v != "" {
 		p, err := strconv.Atoi(v)
 		if err != nil || p < 1 || p > 65535 {
@@ -900,13 +888,36 @@ func (f *form) apply() (Session, error) {
 	if v := f.get("ppass").in.Value(); v != "" {
 		s.ProxyPass = encryptSecret(v)
 	}
+	return s, finishSession(&s)
+}
+
+// finishSession fills the defaults and checks a session; the TUI form and the GUI share it.
+func finishSession(s *Session) error {
+	if i := strings.LastIndex(s.Host, "@"); i >= 0 {
+		if s.User == "" {
+			s.User = s.Host[:i]
+		}
+		s.Host = s.Host[i+1:]
+	}
+	if s.Host == "" {
+		return fmt.Errorf("host is required")
+	}
+	if s.Port < 0 || s.Port > 65535 {
+		return fmt.Errorf("invalid port")
+	}
+	if s.Port == 0 {
+		s.Port = 22
+		if s.Proto == "ftp" || s.Proto == "ftps" {
+			s.Port = 21
+		}
+	}
 	if (s.ProxyType == "socks4" || s.ProxyType == "socks5" || s.ProxyType == "http") && (s.ProxyHost == "" || s.ProxyPort == 0) {
-		return s, fmt.Errorf("proxy host and port are required for %s", s.ProxyType)
+		return fmt.Errorf("proxy host and port are required for %s", s.ProxyType)
 	}
 	if s.Name == "" {
 		s.Name = s.Host
 	}
-	return s, nil
+	return nil
 }
 
 func (m *model) saveForm() (tea.Model, tea.Cmd) {

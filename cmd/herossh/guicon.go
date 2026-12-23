@@ -168,11 +168,8 @@ func connectOnce(name string) error {
 	if err != nil {
 		return err
 	}
-	for i := range st.Sessions {
-		s := st.Sessions[i]
-		if strings.EqualFold(s.Name, name) || strings.EqualFold(s.Host, name) {
-			return runSession(&s)
-		}
+	if s, ok := st.Find(name); ok {
+		return runSession(&s)
 	}
 	return fmt.Errorf("no session named %q", name)
 }

@@ -45,6 +45,10 @@ type release struct {
 
 // newest first
 var changelog = []release{
+	{"1.0.16", "2026-12-23", "graphical interface", []string{
+		"+ herossh gui: a window with your sessions, a dual-pane file manager, import and settings (the terminal interface stays)",
+		"! A server cannot write outside the target folder through a file name in a copied folder",
+	}},
 	{"1.0.15", "2026-12-15", "yes/no questions and idle connections", []string{
 		"! y / n questions (overwrite, delete, upload) are answered only by y or n/esc - stray keys such as the space after a dropped path no longer cancel them",
 		"! Fixed a data race between the keyboard filter and the screen state (could drop or garble a key press)",

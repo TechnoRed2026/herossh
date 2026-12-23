@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HeroSSH</title>
+<style>
+:root{--bg:#0d0e17;--fg:#d8dcf0;--a1:#ff4ecd;--a2:#7b61ff;--a3:#00e5ff;--green:#3dffa2;--yellow:#ffd166;--red:#ff5577;
+  --panel:color-mix(in srgb,var(--fg) 5%,var(--bg));--panel2:color-mix(in srgb,var(--fg) 9%,var(--bg));
+  --line:color-mix(in srgb,var(--fg) 13%,transparent);--dim:color-mix(in srgb,var(--fg) 58%,var(--bg))}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);font:13px/1.45 'Segoe UI',system-ui,sans-serif;user-select:none}
+button,input,select{font:inherit;color:inherit}
+input,select{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 10px;outline:none;min-width:0;user-select:text}
+input:focus,select:focus{border-color:var(--a2)}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:6px 12px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--a2)}
+button:disabled{opacity:.4;cursor:default;border-color:var(--line)}
+button.main{background:linear-gradient(120deg,var(--a1),var(--a2));border-color:transparent;color:#fff;font-weight:600}
+button.danger{color:var(--red)}
+#app{display:flex;height:100%}
+nav{width:176px;flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px 10px;gap:4px}
+nav h1{margin:0 8px 14px;font-size:19px;background:linear-gradient(90deg,var(--a1),var(--a2),var(--a3));-webkit-background-clip:text;background-clip:text;color:transparent}
+nav button{background:none;border-color:transparent;text-align:left}
+nav button.on{background:var(--panel2);border-color:var(--line);box-shadow:inset 3px 0 0 var(--a1)}
+nav .sp{flex:1}
+nav small{color:var(--dim);margin:6px 8px 0}
+main{flex:1;min-width:0;display:flex;flex-direction:column}
+.head{display:flex;gap:8px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+.head h2{margin:0 8px 0 0;font-size:15px}
+.head input[type=search]{flex:1;max-width:340px}
+.head .sp{flex:1}
+.scroll{flex:1;overflow:auto;padding:14px 16px}
+.group{color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.08em;text-transform:uppercase;margin:14px 4px 6px}
+.group:first-child{margin-top:0}
+.row{display:flex;align-items:center;gap:12px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);margin-bottom:6px}
+.row:hover{border-color:color-mix(in srgb,var(--a2) 60%,transparent)}
+.tag{font-size:10px;font-weight:700;color:var(--a3);border:1px solid var(--line);border-radius:5px;padding:2px 0;width:40px;text-align:center;flex:none}
+.row .who{flex:1;min-width:0}
+.row .who b,.row .who span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .who span{color:var(--dim);font-size:12px}
+.row button{padding:4px 10px}
+.empty{color:var(--dim);text-align:center;padding:40px 16px}
+/* files */
+#panes{flex:1;min-height:0;display:flex;gap:10px;padding:10px 12px}
+.pane{flex:1;min-width:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+.pane.focus{border-color:var(--a2)}
+.pane.drop{outline:2px dashed var(--a1);outline-offset:-4px}
+.pane .bar{display:flex;flex-wrap:wrap;gap:6px;padding:7px;border-bottom:1px solid var(--line);align-items:center}
+.pane .bar b{color:var(--a3);max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pane .bar input{flex:1;width:0}
+.pane .bar button{padding:4px 9px}
+.list{flex:1;overflow:auto;outline:none}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th{position:sticky;top:0;background:var(--panel2);text-align:left;font-weight:600;font-size:11px;color:var(--dim);padding:4px 8px;cursor:pointer}
+td{padding:3px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+th:nth-child(2),td:nth-child(2){width:84px;text-align:right}
+th:nth-child(3),td:nth-child(3){width:128px;color:var(--dim)}
+tbody tr:hover{background:var(--panel2)}
+tbody tr.sel{background:color-mix(in srgb,var(--a2) 32%,transparent)}
+tr.dir td:first-child{color:var(--a3)}
+#jobs{border-top:1px solid var(--line);max-height:150px;overflow:auto;padding:0 12px}
+.job{display:flex;align-items:center;gap:10px;padding:5px 0}
+.job .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.job progress{width:180px;height:8px;accent-color:var(--a1)}
+.job .st{color:var(--dim);min-width:170px;text-align:right}
+.job button{padding:1px 8px}
+/* settings */
+.card{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:14px 16px;margin-bottom:12px;max-width:720px}
+.card h3{margin:0 0 10px;font-size:13px}
+.f{display:grid;grid-template-columns:170px 1fr;gap:8px 12px;align-items:center}
+.f label{color:var(--dim)}
+.f input[type=checkbox]{justify-self:start}
+/* dialogs */
+.veil{position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;z-index:10;padding:16px}
+.dlg{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 20px 60px #000a;width:min(520px,100%);max-height:100%;display:flex;flex-direction:column}
+.dlg h3{margin:0;padding:14px 18px 8px;font-size:15px}
+.dlg .body{padding:6px 18px 12px;overflow:auto}
+.dlg .body p{margin:0 0 10px;white-space:pre-wrap;word-break:break-word;user-select:text}
+.dlg .foot{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line)}
+.dlg .f{grid-template-columns:130px 1fr}
+.err{color:var(--red);margin:8px 0 0}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--a2);border-radius:8px;padding:8px 14px;max-width:80%;z-index:20}
+#toast.bad{border-color:var(--red)}
+@media (max-width:1000px){nav{width:136px}th:nth-child(3),td:nth-child(3){display:none}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" hidden></div>
+<script>
+'use strict';
+const token = location.hash.slice(1);
+const $app = document.getElementById('app');
+let S = null;                       // state from the program
+let view = 'sessions', query = '';
+const panes = [
+  {conn: 'local', path: '', parent: '', entries: [], sel: new Set(), sort: 'name', asc: true, last: null, title: 'This computer'},
+  {conn: '', path: '', parent: '', entries: [], sel: new Set(), sort: 'name', asc: true, last: null, title: '', id: ''},
+];
+let focused = 0, jobs = [], jobsTimer = null;
+
+// h builds an element; text always goes in as text, never as HTML (file names come from servers).
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'class') e.className = v;
+    else if (k in e) e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c);
+  return e;
+}
+
+async function rpc(method, args) {
+  const r = await fetch('/rpc', {method: 'POST', headers: {'X-Herossh-Token': token}, body: JSON.stringify({method, args: args || {}})});
+  if (!r.ok) throw new Error('This page is out of date: open HeroSSH again.');
+  const j = await r.json();
+  if (j.error) {
+    if (j.error === 'locked') { await refresh(); }
+    throw new Error(j.error);
+  }
+  return j.ok;
+}
+
+let toastTimer;
+function toast(text, bad) {
+  const t = document.getElementById('toast');
+  t.textContent = text; t.className = bad ? 'bad' : ''; t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.hidden = true, bad ? 7000 : 2500);
+}
+const fail = e => toast(e.message || String(e), true);
+
+// dialog shows a box and resolves with what onOK returns, or null when closed.
+function dialog(title, body, okText, onOK, opts = {}) {
+  return new Promise(resolve => {
+    const err = h('div', {class: 'err'});
+    const done = v => { veil.remove(); resolve(v); };
+    const ok = h('button', {class: opts.danger ? 'danger' : 'main', type: 'submit'}, okText);
+    const form = h('form', {class: 'dlg', onsubmit: async ev => {
+      ev.preventDefault(); ok.disabled = true; err.textContent = '';
+      try { done(onOK ? await onOK() : true); }
+      catch (e) { err.textContent = e.message; ok.disabled = false; }
+    }},
+      h('h3', {}, title), h('div', {class: 'body'}, body, err),
+      h('div', {class: 'foot'}, opts.noCancel ? null : h('button', {type: 'button', onclick: () => done(null)}, 'Cancel'), ok));
+    const veil = h('div', {class: 'veil', onkeydown: ev => { if (ev.key === 'Escape' && !opts.noCancel) done(null); ev.stopPropagation(); }}, form);
+    document.body.append(veil);
+    (form.querySelector('[data-focus]') || form.querySelector('.body input, .body select') || ok).focus();
+  });
+}
+const confirmBox = (title, text, okText, danger) => dialog(title, h('p', {}, text), okText, null, {danger});
+function ask(title, label, value = '', type = 'text') {
+  const i = h('input', {type, value, style: 'width:100%', 'data-focus': ''});
+  return dialog(title, [h('p', {}, label), i], 'OK', () => i.value || null);
+}
+
+// ───────────── shell ─────────────
+
+function applyTheme() {
+  const t = S.themes.find(t => t.Name === S.settings.theme) || S.themes[0];
+  const r = document.documentElement.style;
+  for (const [k, v] of Object.entries({bg: t.BG, fg: t.FG, a1: t.A1, a2: t.A2, a3: t.A3, green: t.Green, yellow: t.Yellow, red: t.Red}))
+    r.setProperty('--' + k, v);
+}
+
+async function refresh() {
+  S = await rpc('state');
+  applyTheme();
+  render();
+}
+
+function render() {
+  if (S.locked) return renderLock();
+  const tab = (id, label) => h('button', {class: view === id ? 'on' : '', 'data-tab': id, onclick: () => { view = id; render(); }}, label);
+  const main = h('main', {});
+  $app.replaceChildren(
+    h('nav', {}, h('h1', {}, 'HeroSSH'), tab('sessions', 'Sessions'), tab('files', 'Files'), tab('settings', 'Settings'),
+      h('div', {class: 'sp'}),
+      S.encrypted ? h('button', {onclick: lock}, 'Lock') : null,
+      h('button', {onclick: quit}, 'Quit'), h('small', {}, 'version ' + S.version)),
+    main);
+  ({sessions: renderSessions, files: renderFiles, settings: renderSettings})[view](main);
+}
+
+function renderLock() {
+  document.querySelectorAll('.veil').forEach(v => v.remove());
+  $app.replaceChildren();
+  const pw = h('input', {type: 'password', style: 'width:100%', 'data-focus': ''});
+  dialog('Unlock HeroSSH', [h('p', {}, 'Your sessions are encrypted. Type the master password.'), pw], 'Unlock',
+    async () => { await rpc('unlock', {pass: pw.value}); return true; }, {noCancel: true}).then(() => refresh().catch(fail));
+}
+
+async function lock() {
+  await rpc('lock').catch(fail);
+  Object.assign(panes[1], {conn: '', id: '', entries: [], path: '', title: ''});
+  refresh().catch(fail);
+}
+
+async function quit() {
+  const running = jobs.some(j => !j.done);
+  if (running && !await confirmBox('Quit HeroSSH', 'A transfer is still running and will stop.', 'Quit', true)) return;
+  await rpc('quit').catch(() => {});
+  $app.replaceChildren(h('div', {class: 'empty', style: 'margin:auto'}, 'HeroSSH has stopped. You can close this window.'));
+}
+
+// ───────────── sessions ─────────────
+
+const protoName = p => p === '' ? 'SSH' : p === 'ftp' ? 'FTP' : 'FTPS';
+
+function renderSessions(main) {
+  const list = h('div', {class: 'scroll'});
+  const draw = () => {
+    const q = query.toLowerCase();
+    const shown = S.sessions.filter(s => !q || [s.name, s.host, s.user, s.group].join(' ').toLowerCase().includes(q));
+    list.replaceChildren();
+    let group = null;
+    for (const s of shown) {
+      if ((s.group || '').toLowerCase() !== (group ?? '\0').toLowerCase()) {
+        group = s.group || '';
+        list.append(h('div', {class: 'group'}, group || 'No group'));
+      }
+      list.append(h('div', {class: 'row', ondblclick: e => { if (e.target.tagName !== 'BUTTON') s.proto ? openFiles(s) : terminal(s); }},
+        h('div', {class: 'tag'}, protoName(s.proto)),
+        h('div', {class: 'who'}, h('b', {}, s.name), h('span', {}, (s.user ? s.user + '@' : '') + s.host + ':' + s.port)),
+        s.proto ? null : h('button', {class: 'main', onclick: () => terminal(s)}, 'Terminal'),
+        h('button', {onclick: () => openFiles(s)}, 'Files'),
+        h('button', {onclick: () => editSession(s)}, 'Edit'),
+        h('button', {onclick: async () => { await rpc('cloneSession', {id: s.id}).then(refresh).catch(fail); }}, 'Clone'),
+        h('button', {class: 'danger', onclick: () => deleteSession(s)}, 'Delete')));
+    }
+    if (!shown.length) list.append(h('div', {class: 'empty'}, S.sessions.length ? 'No session matches.' : 'No sessions yet. Add one, or import them from PuTTY, MobaXterm, OpenSSH or Bitvise.'));
+  };
+  main.append(h('div', {class: 'head'},
+    h('h2', {}, 'Sessions'),
+    h('input', {type: 'search', placeholder: 'Search name, host, user or group', value: query, oninput: e => { query = e.target.value; draw(); }}),
+    h('div', {class: 'sp'}),
+    h('button', {onclick: importDialog}, 'Import'),
+    h('button', {class: 'main', onclick: () => editSession(null)}, 'New session')), list);
+  draw();
+}
+
+async function terminal(s) {
+  try { await rpc('terminal', {id: s.id}); toast('Opening a terminal for ' + s.name); }
+  catch (e) { fail(e); }
+}
+
+async function deleteSession(s) {
+  if (!await confirmBox('Delete session', `Delete "${s.name}" (${s.host})? This cannot be undone.`, 'Delete', true)) return;
+  await rpc('deleteSession', {id: s.id}).then(refresh).catch(fail);
+}
+
+function field(form, label, control) { form.append(h('label', {}, label), control); return control; }
+function select(options, value) {
+  const s = h('select', {}, options.map(([v, t]) => h('option', {value: v}, t)));
+  s.value = value;
+  return s;
+}
+
+function editSession(s) {
+  const o = s || {id: '', proto: '', name: '', group: '', host: '', port: 0, user: '', keyFile: '', useAgent: false, proxyType: '', proxyHost: '', proxyPort: 0, proxyUser: ''};
+  const f = h('div', {class: 'f'});
+  const text = (label, value, ph, name) => field(f, label, h('input', {value: value || '', placeholder: ph || '', name}));
+  const secret = (label, has, name) => field(f, label, h('input', {type: 'password', placeholder: has ? 'saved (leave empty to keep it)' : 'optional', name, autocomplete: 'new-password'}));
+  const proto = field(f, 'Protocol', select([['', 'SSH / SFTP'], ['ftp', 'FTP'], ['ftps', 'FTPS (explicit)'], ['ftps-implicit', 'FTPS (implicit)']], o.proto === 'sftp' || o.proto === 'ssh' ? '' : o.proto));
+  const name = text('Name', o.name, 'my-server', 'name');
+  const group = text('Group', o.group, 'production', 'group');
+  const host = text('Host', o.host, 'example.com or user@host', 'host');
+  const port = text('Port', o.port || '', 'default', 'port');
+  const user = text('User', o.user, 'root', 'user');
+  const password = secret('Password', o.hasPassword, 'password');
+  const keyFile = text('Private key file', o.keyFile, '~/.ssh/id_ed25519 or key.ppk', 'keyFile');
+  const keyPass = secret('Key passphrase', o.hasKeyPass, 'keyPass');
+  const useAgent = field(f, 'Use SSH agent', h('input', {type: 'checkbox', checked: o.useAgent}));
+  const proxyType = field(f, 'Proxy', select([['', 'Default (from Settings)'], ['none', 'None'], ['socks5', 'SOCKS5'], ['socks4', 'SOCKS4'], ['http', 'HTTP'], ['system', 'System proxy']], o.proxyType));
+  const proxyHost = text('Proxy host', o.proxyHost, '127.0.0.1', 'proxyHost');
+  const proxyPort = text('Proxy port', o.proxyPort || '', '1080', 'proxyPort');
+  const proxyUser = text('Proxy user', o.proxyUser, 'optional', 'proxyUser');
+  const proxyPass = secret('Proxy password', o.hasProxyPass, 'proxyPass');
+  const forget = (o.hasPassword || o.hasKeyPass || o.hasProxyPass) ? field(f, 'Remove saved passwords', h('input', {type: 'checkbox'})) : null;
+  const num = v => { const n = Number(v.trim() || 0); if (!Number.isInteger(n) || n < 0 || n > 65535) throw new Error('A port is a number from 1 to 65535.'); return n; };
+  dialog(s ? 'Edit session' : 'New session', f, 'Save', async () => {
+    await rpc('saveSession', {
+      id: o.id, proto: proto.value, name: name.value, group: group.value, host: host.value, port: num(port.value), user: user.value,
+      password: password.value, keyFile: keyFile.value, keyPass: keyPass.value, useAgent: useAgent.checked,
+      proxyType: proxyType.value, proxyHost: proxyHost.value, proxyPort: num(proxyPort.value), proxyUser: proxyUser.value, proxyPass: proxyPass.value,
+      forget: !!forget && forget.checked,
+    });
+    return true;
+  }).then(ok => ok && refresh().catch(fail));
+}
+
+function importDialog() {
+  const src = select(S.importSources.map((s, i) => [String(i), s.Name]), '0');
+  const hint = h('p', {});
+  const path = h('input', {style: 'width:100%', placeholder: 'empty = the usual place'});
+  const show = () => hint.textContent = S.importSources[+src.value].Desc;
+  src.addEventListener('change', show); show();
+  const f = h('div', {class: 'f'});
+  field(f, 'From', src); field(f, 'File or folder', path);
+  dialog('Import sessions', [f, hint], 'Import', () => rpc('import', {index: +src.value, path: path.value}))
+    .then(r => { if (r) { toast(`Found ${r.found}, added ${r.added} new.`); refresh().catch(fail); } });
+}
+
+// ───────────── files ─────────────
+
+async function openFiles(s) {
+  view = 'files'; render();
+  const p = panes[1];
+  if (p.id === s.id && p.conn) return;
+  let user = '', pass = '';
+  try {
+    for (;;) {
+      Object.assign(p, {conn: '', id: s.id, entries: [], path: '', title: s.name, busy: 'Connecting to ' + s.host + '…'});
+      drawPane(1);
+      const r = await rpc('connect', {id: s.id, user, pass});
+      if (p.id !== s.id) { if (r.conn) rpc('disconnect', {conn: r.conn}); return; }
+      if (r.needTrust) {
+        const t = r.needTrust;
+        const yes = await confirmBox('New server key',
+          `This computer has not seen ${t.host} before.\n\n${t.keyType}\n${t.fingerprint}\n\nTrust it only if this fingerprint is the one your server shows.`, 'Trust and save');
+        if (!yes) break;
+        await rpc('trust', {host: t.host, fingerprint: t.fingerprint});
+        continue;
+      }
+      if (r.needAuth) {
+        const u = h('input', {value: user || s.user, style: 'width:100%'});
+        const pw = h('input', {type: 'password', style: 'width:100%', 'data-focus': ''});
+        const f = h('div', {class: 'f'}); field(f, 'User', u); field(f, 'Password', pw);
+        const ok = await dialog('Sign in to ' + s.name, [h('p', {}, r.message), f], 'Connect', () => true);
+        if (!ok) break;
+        user = u.value; pass = pw.value;
+        continue;
+      }
+      const old = p.lastConn;
+      if (old) rpc('disconnect', {conn: old}).catch(() => {});
+      Object.assign(p, {conn: r.conn, lastConn: r.conn, busy: ''});
+      await go(1, r.path);
+      return;
+    }
+  } catch (e) { fail(e); }
+  Object.assign(p, {conn: '', id: '', busy: '', title: ''});
+  drawPane(1);
+}
+
+async function go(i, path) {
+  const p = panes[i];
+  const conn = p.conn;
+  if (!conn) return;
+  const seq = p.seq = (p.seq || 0) + 1;
+  try {
+    const r = await rpc('list', {conn, path});
+    if (seq !== p.seq || conn !== p.conn) return;
+    const keep = r.path === p.path ? p.sel : new Set();
+    Object.assign(p, {path: r.path, parent: r.parent, entries: r.entries, sel: new Set(r.entries.filter(e => keep.has(e.name)).map(e => e.name)), busy: ''});
+  } catch (e) { fail(e); }
+  drawPane(i);
+}
+
+const size = n => {
+  const u = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0;
+  while (n >= 1024 && i < 4) { n /= 1024; i++; }
+  return (i ? n.toFixed(n < 10 ? 1 : 0) : n) + ' ' + u[i];
+};
+const when = t => {
+  if (t <= 0) return '';
+  const d = new Date(t * 1000), z = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`;
+};
+
+function sorted(p) {
+  const d = p.asc ? 1 : -1;
+  const key = {name: e => e.name.toLowerCase(), size: e => e.size, mtime: e => e.mtime}[p.sort];
+  return [...p.entries].sort((a, b) => (b.dir - a.dir) || (key(a) > key(b) ? d : key(a) < key(b) ? -d : 0));
+}
+
+const selected = p => p.entries.filter(e => p.sel.has(e.name));
+const join = (p, name) => {
+  if (p.path === '@drives') return name;
+  const win = p.conn === 'local' && /^[A-Za-z]:|^\\\\/.test(p.path);
+  const sep = win ? '\\' : '/';
+  return p.path.endsWith(sep) ? p.path + name : p.path + sep + name;
+};
+
+function renderFiles(main) {
+  const names = S.sessions.map(s => [s.id, `${s.name}  (${protoName(s.proto)} ${s.host})`]);
+  const pick = select([['', 'Choose a server…'], ...names], panes[1].id || '');
+  pick.id = 'pick';
+  pick.addEventListener('change', () => { const s = S.sessions.find(s => s.id === pick.value); if (s) openFiles(s); });
+  main.append(h('div', {class: 'head'}, h('h2', {}, 'Files'), pick,
+      h('button', {onclick: disconnect, id: 'disc', disabled: !panes[1].conn}, 'Disconnect'), h('div', {class: 'sp'}),
+      h('button', {class: 'main', id: 'up', onclick: () => copy(0)}, 'Upload →'),
+      h('button', {class: 'main', id: 'down', onclick: () => copy(1)}, '← Download')),
+    h('div', {id: 'panes'}, h('div', {class: 'pane', id: 'pane0'}), h('div', {class: 'pane', id: 'pane1'})),
+    h('div', {id: 'jobs'}));
+  for (const i of [0, 1]) wirePane(i);
+  if (!panes[0].path) go(0, ''); else drawPane(0);
+  drawPane(1); drawJobs(); poll();
+}
+
+function disconnect() {
+  const p = panes[1];
+  if (p.conn) rpc('disconnect', {conn: p.conn}).catch(fail);
+  Object.assign(p, {conn: '', lastConn: '', id: '', entries: [], path: '', title: '', busy: ''});
+  render();
+}
+
+function focusPane(i) {
+  focused = i;
+  for (const k of [0, 1]) document.getElementById('pane' + k)?.classList.toggle('focus', k === i);
+}
+
+function wirePane(i) {
+  const el = document.getElementById('pane' + i);
+  el.addEventListener('mousedown', () => focusPane(i));
+  el.addEventListener('dragover', ev => {
+    const files = ev.dataTransfer.types.includes('Files'), rows = ev.dataTransfer.types.includes('text/herossh');
+    if ((files && i === 1) || (rows && ev.dataTransfer.types.includes('text/from' + (1 - i)))) { ev.preventDefault(); el.classList.add('drop'); }
+  });
+  el.addEventListener('dragleave', ev => { if (!el.contains(ev.relatedTarget)) el.classList.remove('drop'); });
+  el.addEventListener('drop', ev => {
+    ev.preventDefault(); el.classList.remove('drop');
+    if (ev.dataTransfer.types.includes('text/herossh')) copy(1 - i);
+    else if (i === 1) upload([...ev.dataTransfer.items].map(it => ({file: it.getAsFile(), entry: it.webkitGetAsEntry?.()})));
+  });
+}
+
+function drawPane(i) {
+  const el = document.getElementById('pane' + i);
+  if (!el) return;
+  const p = panes[i];
+  if (i === 1) {
+    const d = document.getElementById('disc'), pick = document.getElementById('pick');
+    if (d) d.disabled = !p.conn;
+    if (pick) pick.value = p.id || '';
+  }
+  el.classList.toggle('focus', focused === i);
+  if (!p.conn) {
+    el.replaceChildren(h('div', {class: 'empty', style: 'margin:auto'}, p.busy || 'Choose a server above, or press Files on a session.'));
+    return;
+  }
+  const scroll = el.querySelector('.list')?.scrollTop || 0, same = el.dataset.path === p.path;
+  el.dataset.path = p.path;
+  const path = h('input', {value: p.path === '@drives' ? 'This PC' : p.path, spellcheck: false,
+    onkeydown: ev => { if (ev.key === 'Enter') go(i, path.value); ev.stopPropagation(); }});
+  const act = p.path !== '@drives';
+  const bar = h('div', {class: 'bar'}, h('b', {title: p.title}, p.title), path, h('div', {style: 'flex-basis:100%;height:0'}),
+    h('button', {title: 'Parent folder (Backspace)', disabled: !p.parent, onclick: () => go(i, p.parent)}, '↑'),
+    h('button', {title: 'Refresh (F5)', onclick: () => go(i, p.path)}, '⟳'),
+    h('button', {title: 'New folder', disabled: !act, onclick: () => mkdir(i)}, '+ Folder'),
+    h('button', {title: 'Rename (F2)', disabled: !act, onclick: () => rename(i)}, 'Rename'),
+    h('button', {title: 'Delete (Del)', class: 'danger', disabled: !act, onclick: () => remove(i)}, 'Delete'));
+  const head = h('tr', {}, [['name', 'Name'], ['size', 'Size'], ['mtime', 'Modified']].map(([k, t]) =>
+    h('th', {onclick: () => { p.asc = p.sort === k ? !p.asc : true; p.sort = k; drawPane(i); }}, t + (p.sort === k ? (p.asc ? ' ▲' : ' ▼') : ''))));
+  const order = sorted(p);
+  const rows = order.map((e, n) => {
+    const tr = h('tr', {class: (e.dir ? 'dir ' : '') + (p.sel.has(e.name) ? 'sel' : ''), draggable: act},
+      h('td', {title: e.name + (e.mode ? '  ' + e.mode : '')}, (e.dir ? '📁 ' : '📄 ') + e.name),
+      h('td', {}, e.dir ? '' : size(e.size)), h('td', {}, when(e.mtime)));
+    tr.addEventListener('click', ev => {
+      if (ev.shiftKey && p.last !== null) {
+        const a = order.findIndex(x => x.name === p.last);
+        p.sel = new Set(order.slice(Math.min(a, n), Math.max(a, n) + 1).map(x => x.name));
+      } else {
+        if (ev.ctrlKey || ev.metaKey) p.sel.has(e.name) ? p.sel.delete(e.name) : p.sel.add(e.name);
+        else p.sel = new Set([e.name]);
+        p.last = e.name;
+      }
+      // only repaint the highlight: replacing the rows would break double-clicks
+      rows.forEach((r, k) => r.classList.toggle('sel', p.sel.has(order[k].name)));
+    });
+    tr.addEventListener('dblclick', () => { if (e.dir) go(i, join(p, e.name)); else copy(i, [e]); });
+    tr.addEventListener('dragstart', ev => {
+      if (!p.sel.has(e.name)) { p.sel = new Set([e.name]); rows.forEach((r, k) => r.classList.toggle('sel', k === n)); }
+      ev.dataTransfer.setData('text/herossh', '1');
+      ev.dataTransfer.setData('text/from' + i, '1');
+    });
+    return tr;
+  });
+  const list = h('div', {class: 'list'}, h('table', {}, h('thead', {}, head), h('tbody', {}, rows)),
+    rows.length ? null : h('div', {class: 'empty'}, 'Empty folder'));
+  el.replaceChildren(bar, list);
+  if (same) list.scrollTop = scroll;
+}
+
+async function mkdir(i) {
+  const p = panes[i];
+  const name = await ask('New folder', 'Name of the folder in ' + p.path);
+  if (!name) return;
+  await rpc('mkdir', {conn: p.conn, path: p.path, name}).catch(fail);
+  go(i, p.path);
+}
+
+async function rename(i) {
+  const p = panes[i], sel = selected(p);
+  if (sel.length !== 1) return toast('Select one item to rename.');
+  const name = await ask('Rename', sel[0].name, sel[0].name);
+  if (!name || name === sel[0].name) return;
+  await rpc('rename', {conn: p.conn, path: p.path, name: sel[0].name, newName: name}).catch(fail);
+  go(i, p.path);
+}
+
+async function remove(i) {
+  const p = panes[i], sel = selected(p);
+  if (!sel.length || p.path === '@drives') return;
+  const what = sel.length === 1 ? `"${sel[0].name}"` : `${sel.length} items`;
+  const extra = sel.some(e => e.dir) ? '\nFolders are deleted with everything inside them.' : '';
+  if (!await confirmBox('Delete', `Delete ${what} from ${p.title}?\n${p.path}${extra}\n\nThis cannot be undone.`, 'Delete', true)) return;
+  toast('Deleting…');
+  try { await rpc('remove', {conn: p.conn, path: p.path, items: sel.map(e => ({name: e.name, dir: e.dir}))}); toast('Deleted.'); }
+  catch (e) { fail(e); }
+  go(i, p.path);
+}
+
+async function copy(from, items) {
+  const src = panes[from], dst = panes[1 - from];
+  if (!src.conn || !dst.conn) return toast('Connect to a server first.');
+  if (src.path === '@drives' || dst.path === '@drives') return toast('Open a folder on both sides first.');
+  items = items || selected(src);
+  if (!items.length) return toast('Select something to copy.');
+  const args = {from: src.conn, fromPath: src.path, to: dst.conn, toPath: dst.path,
+    items: items.map(e => ({name: e.name, dir: e.dir, size: e.size})), overwrite: false};
+  try {
+    let r = await rpc('copy', args);
+    if (r.exists) {
+      if (!await replaceBox(r.exists)) return;
+      r = await rpc('copy', {...args, overwrite: true});
+    }
+    poll();
+  } catch (e) { fail(e); }
+}
+
+const replaceBox = names => confirmBox('Already there',
+  names.slice(0, 8).join('\n') + (names.length > 8 ? `\n… and ${names.length - 8} more` : '') + '\n\nReplace? (Folders are merged and files inside them replaced.)', 'Replace', true);
+
+// upload sends files dropped from the desktop to the server folder that is open.
+async function upload(dropped) {
+  const p = panes[1];
+  if (!p.conn) return toast('Connect to a server first.');
+  const conn = p.conn, dir = p.path;
+  if (dropped.some(d => d.entry?.isDirectory)) toast('To copy a folder, use the left pane. Dropped folders are skipped.', true);
+  const files = dropped.filter(d => d.file && !d.entry?.isDirectory).map(d => d.file);
+  for (const f of files) {
+    const send = async overwrite => {
+      const q = new URLSearchParams({conn, dir, name: f.name, size: f.size, overwrite: overwrite ? '1' : '0'});
+      const r = await fetch('/upload?' + q, {method: 'POST', headers: {'X-Herossh-Token': token}, body: f});
+      const j = await r.json();
+      if (j.error) throw new Error(f.name + ': ' + j.error);
+      return j.ok;
+    };
+    try {
+      setTimeout(poll, 150);
+      const r = await send(false);
+      if (r.exists && await replaceBox(r.exists)) await send(true);
+    } catch (e) { fail(e); }
+    poll();
+  }
+}
+
+// poll follows the running transfers and reloads the panes when one ends.
+async function poll() {
+  clearTimeout(jobsTimer);
+  const before = new Set(jobs.filter(j => !j.done).map(j => j.id));
+  const known = new Set(jobs.map(j => j.id));
+  try { jobs = await rpc('jobs'); } catch { return; }
+  drawJobs();
+  if (jobs.some(j => j.done && (before.has(j.id) || !known.has(j.id)))) { go(0, panes[0].path); go(1, panes[1].path); }
+  if (jobs.some(j => !j.done)) jobsTimer = setTimeout(poll, 300);
+}
+
+function drawJobs() {
+  const el = document.getElementById('jobs');
+  if (!el) return;
+  el.replaceChildren(...jobs.slice().reverse().map(j => {
+    const speed = j.seconds > 0.3 ? size(Math.round(j.sum / j.seconds)) + '/s' : '';
+    const state = j.done ? (j.error || `done, ${size(j.sum)}`) : `${size(j.sum)}${j.plan ? ' of ' + size(j.plan) : ''}  ${speed}`;
+    const bar = h('progress', {max: 1});
+    if (j.done) bar.value = j.error ? 0 : 1; else if (j.plan) bar.value = Math.min(1, j.sum / j.plan);
+    return h('div', {class: 'job'}, h('div', {class: 't', title: j.file}, j.label + (j.done || !j.file ? '' : '  ·  ' + j.file)), bar,
+      h('div', {class: 'st', style: j.error ? 'color:var(--red)' : ''}, state),
+      h('button', {title: j.done ? 'Remove from list' : 'Cancel', onclick: () => rpc('cancel', {job: j.id}).then(poll).catch(fail)}, '✕'));
+  }));
+}
+
+document.addEventListener('keydown', ev => {
+  if (view !== 'files' || S?.locked || document.querySelector('.veil') || /INPUT|SELECT/.test(ev.target.tagName)) return;
+  const i = focused, p = panes[i];
+  if (!p.conn) return;
+  if (ev.key === 'Delete') remove(i);
+  else if (ev.key === 'F2') rename(i);
+  else if (ev.key === 'F5') go(i, p.path);
+  else if (ev.key === 'Backspace' && p.parent) go(i, p.parent);
+  else if (ev.key === 'Enter') { const s = selected(p); if (s.length === 1 && s[0].dir) go(i, join(p, s[0].name)); else copy(i); }
+  else if ((ev.ctrlKey || ev.metaKey) && ev.key === 'a') { p.sel = new Set(p.entries.map(e => e.name)); drawPane(i); }
+  else return;
+  ev.preventDefault();
+});
+// a file dropped next to a pane must not replace the page
+for (const t of ['dragover', 'drop']) document.addEventListener(t, ev => ev.preventDefault());
+
+// ───────────── settings ─────────────
+
+function renderSettings(main) {
+  const c = S.settings;
+  const get = [];
+  const card = (title, ...rows) => {
+    const f = h('div', {class: 'f'});
+    for (const r of rows) r(f);
+    return h('div', {class: 'card'}, h('h3', {}, title), f);
+  };
+  const row = (label, el, key, read) => f => { field(f, label, el); get.push([key, read]); };
+  const sel = (label, key, opts) => { const e = select(opts, c[key]); return row(label, e, key, () => e.value); };
+  const txt = (label, key, ph) => { const e = h('input', {value: c[key] ?? '', placeholder: ph || '', name: key}); return row(label, e, key, () => e.value); };
+  const num = (label, key) => {
+    const e = h('input', {type: 'number', value: c[key], name: key});
+    return row(label, e, key, () => { const n = Number(e.value); if (!Number.isFinite(n)) throw new Error(label + ' must be a number.'); return n; });
+  };
+  const chk = (label, key) => { const e = h('input', {type: 'checkbox', checked: c[key]}); return row(label, e, key, () => e.checked); };
+  const themes = S.themes.map(t => [t.Name, t.Name]);
+  const proxyPass = h('input', {type: 'password', placeholder: S.hasProxyPass ? 'saved (leave empty to keep it)' : 'optional', autocomplete: 'new-password'});
+
+  const theme = sel('Manager theme', 'theme', themes);
+  const cards = [
+    card('Look', theme, sel('Terminal window theme', 'session_theme', themes), txt('Terminal font', 'font_family'), num('Font size', 'font_size'),
+      sel('Cursor', 'cursor', [['block', 'Block'], ['bar', 'Bar'], ['underline', 'Underline']]), chk('Blinking cursor', 'cursor_blink'),
+      sel('Window layout', 'win_layout', ['clean', 'statusbar', 'header', 'full', 'framed'].map(x => [x, x]))),
+    card('Connection', txt('Default user', 'default_user'), num('Default port', 'default_port'), num('Connect timeout (seconds)', 'connect_timeout'),
+      num('Keep alive (seconds, 0 = off)', 'keepalive'), num('Idle disconnect (minutes, 0 = off)', 'idle_timeout'),
+      sel('Unknown server keys', 'host_key_policy', [['ask', 'Ask me'], ['accept-new', 'Accept new servers'], ['strict', 'Refuse']]),
+      txt('Default private key', 'default_key'), chk('Use SSH agent', 'agent_default')),
+    card('Proxy (for sessions set to Default)',
+      sel('Type', 'gproxy_type', [['', 'Off'], ['socks5', 'SOCKS5'], ['socks4', 'SOCKS4'], ['http', 'HTTP'], ['system', 'System proxy']]),
+      txt('Host', 'gproxy_host'), num('Port', 'gproxy_port'), txt('User', 'gproxy_user'), f => field(f, 'Password', proxyPass)),
+  ];
+  const save = async () => {
+    try {
+      const args = {};
+      for (const [k, read] of get) args[k] = read();
+      if (proxyPass.value) args.gproxy_password = proxyPass.value;
+      await rpc('saveSettings', args);
+      await refresh();
+      toast('Settings saved.');
+    } catch (e) { fail(e); }
+  };
+  const security = h('div', {class: 'card'}, h('h3', {}, 'Master password'),
+    h('p', {style: 'margin:0 0 10px;color:var(--dim)'}, S.encrypted ? 'Your session list is encrypted.' : 'Set one to encrypt your session list. If you forget it, the list cannot be recovered.'),
+    h('button', {onclick: () => masterDialog(false)}, S.encrypted ? 'Change password' : 'Set password'),
+    S.encrypted ? h('button', {class: 'danger', style: 'margin-left:8px', onclick: () => masterDialog(true)}, 'Remove encryption') : null);
+  main.append(h('div', {class: 'head'}, h('h2', {}, 'Settings'), h('div', {class: 'sp'}), h('button', {class: 'main', id: 'save', onclick: save}, 'Save settings')),
+    h('div', {class: 'scroll'}, cards, security));
+}
+
+function masterDialog(removing) {
+  const f = h('div', {class: 'f'});
+  const pw = () => h('input', {type: 'password', autocomplete: 'new-password'});
+  const cur = S.encrypted ? field(f, 'Current password', pw()) : null;
+  const next = removing ? null : field(f, 'New password', pw());
+  const again = removing ? null : field(f, 'Type it again', pw());
+  dialog(removing ? 'Remove encryption' : 'Master password', f, removing ? 'Remove' : 'Save', async () => {
+    if (!removing && !next.value) throw new Error('Type a password.');
+    if (!removing && next.value !== again.value) throw new Error('The two passwords are not the same.');
+    await rpc('setMaster', {current: cur ? cur.value : '', next: removing ? '' : next.value});
+    return true;
+  }, {danger: removing}).then(ok => { if (ok) { toast(removing ? 'Encryption removed.' : 'Password saved.'); refresh().catch(fail); } });
+}
+
+refresh().catch(fail);
+</script>
+</body>
+</html>

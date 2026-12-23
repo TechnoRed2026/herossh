@@ -397,6 +397,11 @@ func (c *countW) Write(b []byte) (int, error) {
 	return n, err
 }
 
+// safeName reports whether n is a plain file name (no path inside it).
+func safeName(n string) bool {
+	return n != "" && n != "." && n != ".." && !strings.ContainsRune(n, '/') && !strings.ContainsRune(n, filepath.Separator)
+}
+
 // copyTree copies a file or directory src(on a) -> dst(on b).
 func copyTree(a FS, src string, isDir bool, b FS, dst string, st *progressState, cancel <-chan struct{}) error {
 	if isDir {
@@ -410,6 +415,9 @@ func copyTree(a FS, src string, isDir bool, b FS, dst string, st *progressState,
 			return err
 		}
 		for _, e := range l {
+			if !safeName(e.Name) { // a hostile server must not be able to write outside dst
+				return fmt.Errorf("refusing unsafe file name %q", e.Name)
+			}
 			if err := copyTree(a, a.Join(src, e.Name), e.Dir, b, b.Join(dst, e.Name), st, cancel); err != nil {
 				return err
 			}

@@ -2,7 +2,7 @@
 
 # HeroSSH
 
-**A fast terminal SSH manager with a built-in SFTP / FTP file manager.**
+**A fast SSH manager for the terminal or a window, with a built-in SFTP / FTP file manager.**
 Windows · Linux
 
 **English** · [فارسی](docs/README.fa.md) · [简体中文](docs/README.zh-CN.md) · [Русский](docs/README.ru.md)
@@ -14,6 +14,7 @@ Windows · Linux
 ## Features
 
 - **Session manager (TUI)** – a keyboard- and mouse-driven list of your SSH, FTP and FTPS sessions, with search, groups, themes and animated transitions.
+- **Graphical interface** – `herossh gui` opens the same sessions, a file manager and the settings in a window.
 - **Terminal window** – on Windows a session opens in its own window (WebView2 + xterm.js) with truecolor, search, clipboard and mouse support inside remote apps (vim, tmux, htop, ...).
 - **Dual-pane file manager** – local on the left, SFTP / FTP / FTPS on the right.
   - Drag rows from one pane to the other to copy them.
@@ -79,6 +80,7 @@ Running the one-line install command again does the same thing. Set `HEROSSH_SRC
 
 ```text
 herossh                  open the manager
+herossh gui              open the graphical interface
 herossh <name|host>      connect directly to a saved session
 herossh update           pull the latest source, rebuild and replace this binary
 herossh --no-icons       ASCII icons (no Nerd Font)
@@ -94,6 +96,16 @@ Press `?` inside the manager for the full list of keys and mouse gestures.
 | File manager | `tab` switch pane · `⏎` open · `⌫` up · `space` mark · `c` copy · `u` upload · `d` download · `/` find · `p` go to path · `m` mkdir · `R` rename · `del` delete |
 
 Every button in the footer is clickable. Animations can be turned off in **Settings → Animations**.
+
+## Graphical interface
+
+```bash
+herossh gui
+```
+
+The same sessions and settings in a window: add, edit and import sessions, open terminals, move files between two panes (drag and drop, or drop files from your desktop on the server side), change the theme and the master password. A new server key is shown to you before it is saved.
+
+On Windows it is its own window (WebView2). Closing it stops running transfers. On Linux it opens in your web browser; keep the `herossh gui` command running, and stop it with Ctrl+C or **Quit**. It only listens on your own computer, and the address carries a random key.
 
 ## Notes on dropping files
 
@@ -126,7 +138,7 @@ Settings live in `settings.json` and sessions in `sessions.json` inside the Hero
 ## Contributors
 
 - [@TechnoRed2026](https://github.com/TechnoRed2026) – author and maintainer
-- [Claude](https://claude.ai) (Anthropic) – AI pair-programmer: file-manager drag & drop, archive browsing, navigation and animation work, install/update scripts, documentation
+- [Claude](https://claude.ai) (Anthropic) – AI pair-programmer: file-manager drag & drop, archive browsing, navigation and animation work, install/update scripts, documentation, graphical interface
 
 ## License
 

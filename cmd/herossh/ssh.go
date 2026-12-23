@@ -74,7 +74,13 @@ func readLine() string {
 	return strings.TrimSpace(string(b))
 }
 
+// noPrompt is set by the graphical interface: it has no console to type a secret into.
+var noPrompt bool
+
 func readSecret(prompt string) (string, error) {
+	if noPrompt {
+		return "", errors.New("a passphrase is needed: save it in the session")
+	}
 	fmt.Fprint(con, aCyan+prompt+aRst)
 	if guiIO != nil {
 		return guiIO.readLine(false)
@@ -528,6 +534,16 @@ func buildAuthQuiet(s *Session, user string) ([]ssh.AuthMethod, func()) {
 	return methods, cleanup
 }
 
+// untrustedHostKey lets the graphical interface show the fingerprint and ask before saving it.
+type untrustedHostKey struct {
+	norm string
+	key  ssh.PublicKey
+}
+
+func (e *untrustedHostKey) Error() string {
+	return fmt.Sprintf("host key of %s not trusted yet (%s): open an SSH session to it once, or set Host key policy = accept-new", e.norm, ssh.FingerprintSHA256(e.key))
+}
+
 // hostKeyQuiet: known host must match; unknown hosts follow policy (ask is treated as strict
 // inside the TUI because there is no prompt: connect once in a session window to trust it).
 func hostKeyQuiet(hostport string, _ net.Addr, key ssh.PublicKey) error {
@@ -540,7 +556,7 @@ func hostKeyQuiet(hostport string, _ net.Addr, key ssh.PublicKey) error {
 		saveHostKey(norm, key)
 		return nil
 	}
-	return fmt.Errorf("host key of %s not trusted yet (%s): open an SSH session to it once, or set Host key policy = accept-new", norm, ssh.FingerprintSHA256(key))
+	return &untrustedHostKey{norm, key}
 }
 
 // termSize: size of the real console, or of the xterm.js view inside the GUI window.
