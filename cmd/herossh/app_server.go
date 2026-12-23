@@ -134,10 +134,10 @@ func appHandler(a *appAPI, addr, token string, quit func()) http.Handler {
 		if err != nil {
 			size = -1
 		}
-		v, err := a.upload(q.Get("conn"), q.Get("dir"), q.Get("name"), size, q.Get("overwrite") == "1", r.Body)
+		err = a.dropFile(q.Get("drop"), q.Get("sub"), q.Get("name"), size, r.Body)
 		// an answer sent while the page is still sending gets lost: take the rest first
 		_, _ = io.Copy(io.Discard, r.Body)
-		reply(w, v, err)
+		reply(w, true, err)
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != addr { // no other name may point a browser at us (DNS rebinding)

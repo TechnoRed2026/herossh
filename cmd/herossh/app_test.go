@@ -232,7 +232,9 @@ func TestAppSessionsAndTransfers(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(back, "dir", "sub", "a.txt")); string(b) != "hello" {
 		t.Fatal("download failed")
 	}
-	if _, err := a.upload(conn, remote, "d.bin", 3, false, bytes.NewReader([]byte("abc"))); err != nil {
+	drop := call(t, a, "dropBegin", map[string]any{"conn": conn, "path": remote, "name": "d.bin", "total": 3, "files": 1})["drop"].(string)
+	defer a.dropEnd(drop, "")
+	if err := a.dropFile(drop, "", "d.bin", 3, bytes.NewReader([]byte("abc"))); err != nil {
 		t.Fatal(err)
 	}
 	call(t, a, "rename", map[string]any{"conn": conn, "path": remote, "name": "d.bin", "newName": "e.bin"})

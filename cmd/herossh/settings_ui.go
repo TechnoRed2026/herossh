@@ -45,6 +45,11 @@ type release struct {
 
 // newest first
 var changelog = []release{
+	{"1.0.24", "2026-12-24", "drop whole folders", []string{
+		"+ Drop folders onto the server side of the file manager, also out of a zip window",
+		"+ One drop is one transfer, with one progress bar and one question about replacing",
+		"! \"Dropped folders are skipped\" is gone",
+	}},
 	{"1.0.23", "2026-12-24", "upload from zip files", []string{
 		"+ Double-click a zip or other archive in the file manager to open it and upload from inside",
 		"! Replacing a large file that is already on the server works",

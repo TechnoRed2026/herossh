@@ -5,7 +5,6 @@ package main
 import (
 	"errors"
 	"fmt"
-	"io"
 	"strings"
 	"time"
 
@@ -146,7 +145,14 @@ func (a *appAPI) closeAll() {
 	}
 	old, terms := a.conns, a.terms
 	a.conns, a.terms = map[string]*appConn{}, map[string]*appTerm{}
+	drops := make([]string, 0, len(a.drops))
+	for id := range a.drops {
+		drops = append(drops, id)
+	}
 	a.connMu.Unlock()
+	for _, id := range drops {
+		a.dropEnd(id, "cancelled")
+	}
 	for _, t := range terms {
 		t.close()
 	}
@@ -420,53 +426,6 @@ func (a *appAPI) copy(from, fromPath, to, toPath string, items []appItem, overwr
 		a.finish(j, err)
 	}()
 	return map[string]any{"job": j.id}, nil
-}
-
-// upload stores a file that was dropped on the window into a server folder.
-func (a *appAPI) upload(conn, dir, name string, size int64, overwrite bool, body io.Reader) (any, error) {
-	if conn == "local" {
-		return nil, errors.New("drop files on the server side")
-	}
-	if err := checkNames(dir, name); err != nil {
-		return nil, err
-	}
-	s, err := a.remoteSide("local", conn)
-	if err != nil {
-		return nil, err
-	}
-	if !overwrite {
-		ex, err := a.existing(conn, dir, []appItem{{Name: name}})
-		if err != nil {
-			return nil, err
-		}
-		if len(ex) > 0 {
-			return map[string]any{"exists": ex}, nil
-		}
-	}
-	j := a.newJob("Upload " + name)
-	err = func() error {
-		rf, err := a.openForJob(s)
-		if err != nil {
-			return err
-		}
-		defer rf.Close()
-		j.st.setFile(name, size)
-		j.st.setPlan(size, 1)
-		w, err := rf.Create(rf.Join(dir, name))
-		if err != nil {
-			return err
-		}
-		n, err := io.CopyBuffer(&countW{w: w, n: &j.st.done, sum: &j.st.sum, c: j.cancel}, body, make([]byte, 256*1024))
-		if cerr := w.Close(); err == nil {
-			err = cerr
-		}
-		if err == nil && size >= 0 && n != size {
-			err = fmt.Errorf("only %d of %d bytes arrived", n, size)
-		}
-		return err
-	}()
-	a.finish(j, err)
-	return map[string]any{"job": j.id}, err
 }
 
 func (j *appJob) stopLocked() {

@@ -106,6 +106,7 @@ herossh gui
 An SSH manager in a window: your servers in a sidebar, terminals in tabs, quick connect, a two-pane file manager, import and settings (light and dark mode, terminal themes, master password). A new server key is shown to you before it is saved.
 
 - **Command suggestions** appear while you type at a shell prompt, from commands you ran before and common ones; the right arrow takes the top one, and `Ctrl+Shift+Space` opens the full list. Typed commands are kept encrypted on your computer; lines that look like they hold a password or key are skipped, and you can turn this off in Settings.
+- **Drop files and folders** from Explorer (or any file manager) onto the server side to upload them, folders with everything inside.
 - **Archives** open like folders on the computer side of the file manager: double-click a `.zip`, `.tar.gz`, `.7z` or `.rar` and upload from inside it (7z and rar need 7-Zip or WinRAR installed). Dragging a file out of another program's zip window may not work, because it only lends a temporary copy.
 - **Ask AI** is a side panel for Claude, ChatGPT or any provider with an OpenAI-style or Claude-style API (OpenRouter, DeepSeek, Ollama and so on). Add your API key and pick a model there. The key is stored encrypted and sent only to that provider.
 - **The assistant can work in your terminal**. Its tools are `check`, `sendcmd` and `receive` for the open terminal tab, and `checkfile`, `editfile` and `removefile` for files on that server over SFTP. What it reads there is sent to your provider. Pick how much it may do on its own:

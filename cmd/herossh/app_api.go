@@ -28,6 +28,8 @@ type appAPI struct {
 
 	upd   appUpdate
 	undos map[string]agentUndoInfo // guarded by connMu
+	// files and folders being dropped on the window, guarded by connMu
+	drops map[string]*appDrop
 	// archives opened in the local side of the file manager, guarded by connMu
 	archives map[string]*appArchive
 	// how custom models that refuse the usual tools are spoken to: "responses" or "text".
@@ -316,6 +318,9 @@ func (a *appAPI) Call(method string, raw json.RawMessage) (any, error) {
 		Term, Cmd, Provider, URL, Mode, Undo                                                       string
 		Overwrite                                                                                  bool
 		Items                                                                                      []appItem
+		Total                                                                                      int64
+		Files                                                                                      int
+		Sub, Failed                                                                                string
 	}
 	if method != "saveSession" && method != "saveSettings" {
 		if err := json.Unmarshal(raw, &p); err != nil {
@@ -433,6 +438,19 @@ func (a *appAPI) Call(method string, raw json.RawMessage) (any, error) {
 		return nil, a.aiSave(in)
 	case "aiModels":
 		return a.aiModels(p.Provider)
+	case "dropCheck":
+		if err := checkNames(p.Path); err != nil {
+			return nil, err
+		}
+		ex, err := a.existing(p.Conn, p.Path, p.Items)
+		return map[string]any{"exists": ex}, err
+	case "dropBegin":
+		return a.dropBegin(p.Conn, p.Path, p.Name, p.Total, p.Files)
+	case "dropFolder":
+		return nil, a.dropFolder(p.ID, p.Sub)
+	case "dropEnd":
+		a.dropEnd(p.ID, p.Failed)
+		return nil, nil
 	case "jobs":
 		return a.jobList(), nil
 	case "cancel":

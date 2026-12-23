@@ -77,14 +77,14 @@ func TestAppArchives(t *testing.T) {
 	if token == "" {
 		token = u.Query().Get("t")
 	}
-	req, _ := http.NewRequest("POST", "http://"+u.Host+"/upload?conn=nowhere&dir=/tmp&name=a&size=8388608", strings.NewReader(strings.Repeat("x", 8<<20)))
+	req, _ := http.NewRequest("POST", "http://"+u.Host+"/upload?drop=nowhere&name=a&size=8388608", strings.NewReader(strings.Repeat("x", 8<<20)))
 	req.Header.Set("X-Herossh-Token", token)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer resp.Body.Close()
-	if b, _ := io.ReadAll(resp.Body); !strings.Contains(string(b), "not connected") {
+	if b, _ := io.ReadAll(resp.Body); !strings.Contains(string(b), "that transfer has ended") {
 		t.Fatal(resp.Status, string(b))
 	}
 }

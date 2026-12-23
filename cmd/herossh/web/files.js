@@ -267,40 +267,95 @@ async function copy(from, items) {
 const replaceBox = names => confirmBox('Replace existing files?',
   names.slice(0, 8).join('\n') + (names.length > 8 ? `\nand ${names.length - 8} more` : '') + '\n\nFolders are merged, and files inside them are replaced.', 'Replace', true);
 
-// upload sends files dropped from the desktop to the server folder that is open.
+// readTree lists what was dropped: the files, and the folders with everything in them.
+async function readTree(dropped) {
+  const files = [], folders = [], lost = [];
+  let room = 256 << 20; // how much of the dropped folders to hold in memory
+  const walk = async (entry, sub) => {
+    const path = sub ? sub + '/' + entry.name : entry.name;
+    try {
+      if (!entry.isDirectory) {
+        const file = await new Promise((ok, no) => entry.file(ok, no));
+        // as below: read it now, in case it is a temporary copy
+        let data;
+        if (file.size <= 32 << 20 && file.size <= room) {
+          room -= file.size;
+          data = file.arrayBuffer().catch(() => null);
+          await data;
+        }
+        files.push({file, sub, data});
+        return;
+      }
+      folders.push(path);
+      const reader = entry.createReader();
+      for (;;) { // it hands them out a hundred at a time
+        const some = await new Promise((ok, no) => reader.readEntries(ok, no));
+        if (!some.length) return;
+        for (const e of some) await walk(e, path);
+      }
+    } catch { lost.push(path); }
+  };
+  for (const d of dropped) {
+    if (d.entry?.isDirectory) await walk(d.entry, '');
+    else if (d.file) files.push({file: d.file, data: d.data, sub: ''});
+    else lost.push(d.entry?.name || 'the dropped item');
+  }
+  return {files, folders, lost};
+}
+
+// upload sends what was dropped from the desktop to the server folder that is open.
 async function upload(dropped) {
   const p = panes[1];
   if (!p.conn) return toast('Connect to a server first.');
   const conn = p.conn, dir = p.path;
-  if (dropped.some(d => d.entry?.isDirectory)) toast('Dropped folders are skipped. Copy a folder from the left side instead.', true);
-  const files = dropped.filter(d => d.file && !d.entry?.isDirectory);
-  const lost = [];
-  for (const {file: f, data} of files) {
-    const content = data && await data;
-    if (data && !content) { lost.push(f.name); continue; }
-    const send = async overwrite => {
-      const q = new URLSearchParams({conn, dir, name: f.name, size: f.size, overwrite: overwrite ? '1' : '0'});
+  let tree;
+  try { tree = await readTree(dropped); } catch (e) { return fail(e); }
+  const {files, folders, lost} = tree;
+  // the names that will appear in the open folder
+  const topOf = x => (typeof x === 'string' ? x : x.sub || x.file.name).split('/')[0]; // a folder path, or a file
+  let names = [...new Set([...folders, ...files].map(topOf))];
+  try {
+    if (names.length) {
+      const {exists} = await rpc('dropCheck', {conn, path: dir, items: names.map(name => ({name}))});
+      if (exists?.length && !await replaceBox(exists)) names = names.filter(n => !exists.includes(n));
+    }
+    if (names.length) await sendDrop(conn, dir, names,
+      folders.filter(x => names.includes(topOf(x))), files.filter(x => names.includes(topOf(x))), lost);
+  } catch (e) { fail(e); }
+  if (lost.length) await confirmBox('These could not be read', lost.slice(0, 8).join('\n') + (lost.length > 8 ? `\nand ${lost.length - 8} more` : '') +
+    '\n\nThis happens when dragging out of a zip or archive window, which only lends a temporary copy. ' +
+    'In HeroSSH, double-click the archive on the left side and upload from inside it, or extract it first.', 'OK');
+}
+
+async function sendDrop(conn, dir, names, folders, files, lost) {
+  const label = names.length > 1 ? `${names[0]} and ${names.length - 1} more` : names[0];
+  const {drop} = await rpc('dropBegin', {conn, path: dir, name: label, total: files.reduce((n, x) => n + x.file.size, 0), files: files.length});
+  let failed = '';
+  poll();
+  try {
+    for (const sub of folders) await rpc('dropFolder', {id: drop, sub});
+    for (const {file: f, data, sub} of files) {
+      const full = sub ? sub + '/' + f.name : f.name;
+      const content = data && await data;
+      if (data && !content) { lost.push(full); continue; }
+      const q = new URLSearchParams({drop, sub, name: f.name, size: f.size});
       let r;
       try {
         r = await fetch('/upload?' + q, {method: 'POST', headers: {'X-Herossh-Token': token}, body: content || f});
       } catch {
-        if (await f.slice(0, 1).arrayBuffer().then(() => false, () => true)) { lost.push(f.name); return {}; }
-        throw new Error(f.name + ': the upload was interrupted.');
+        if (await f.slice(0, 1).arrayBuffer().then(() => false, () => true)) { lost.push(full); continue; }
+        throw new Error('the upload was interrupted');
       }
       const j = await r.json();
-      if (j.error) throw new Error(f.name + ': ' + j.error);
-      return j.ok;
-    };
-    try {
-      setTimeout(poll, 150);
-      const r = await send(false);
-      if (r.exists && await replaceBox(r.exists)) await send(true);
-    } catch (e) { fail(e); }
-    poll();
+      if (j.error) throw new Error(j.error === 'cancelled' ? j.error : full + ': ' + j.error);
+    }
+    if (lost.length) failed = 'some files could not be read';
+  } catch (e) {
+    failed = e.message;
+    if (failed !== 'cancelled') fail(e);
   }
-  if (lost.length) await confirmBox('These files could not be read', lost.slice(0, 8).join('\n') +
-    '\n\nThis happens when dragging out of a zip or archive window, which only lends a temporary copy. ' +
-    'In HeroSSH, double-click the archive on the left side and upload from inside it, or extract it first.', 'OK');
+  await rpc('dropEnd', {id: drop, failed});
+  poll();
 }
 
 // poll follows the running transfers and reloads the panes when one ends.
