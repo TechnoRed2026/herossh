@@ -100,7 +100,7 @@ herossh gui
 
 - **命令建议**：在命令行输入时显示，按右方向键采用第一条，`Ctrl+Shift+Space` 打开完整列表。输入过的命令加密保存在本机，可在设置中关闭。
 - **Ask AI** 侧边面板：支持 Claude、ChatGPT，或任何兼容其 API 的服务（OpenRouter、DeepSeek、Ollama 等）。在面板中填入 API 密钥并选择模型。密钥加密保存，只发送给该服务。
-- **助手可以在你的终端里操作**（需要支持工具调用的模型）。`check`、`sendcmd`、`receive` 用于当前打开的终端标签页，`checkfile`、`editfile`、`removefile` 通过 SFTP 处理该服务器上的文件。它读到的内容会发送给你的服务商。权限有三种模式：
+- **助手可以在你的终端里操作**。`check`、`sendcmd`、`receive` 用于当前打开的终端标签页，`checkfile`、`editfile`、`removefile` 通过 SFTP 处理该服务器上的文件。它读到的内容会发送给你的服务商。权限有三种模式：
   - **Ask**（默认）：每一步都先征求同意。
   - **Auto**：读取普通文件和只读命令直接执行，修改操作需要同意。
   - **Full**：从不询问。只在出错容易修复的服务器上使用。

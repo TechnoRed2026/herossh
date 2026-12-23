@@ -107,7 +107,7 @@ An SSH manager in a window: your servers in a sidebar, terminals in tabs, quick 
 
 - **Command suggestions** appear while you type at a shell prompt, from commands you ran before and common ones; the right arrow takes the top one, and `Ctrl+Shift+Space` opens the full list. Typed commands are kept encrypted on your computer; lines that look like they hold a password or key are skipped, and you can turn this off in Settings.
 - **Ask AI** is a side panel for Claude, ChatGPT or any provider with an OpenAI-style or Claude-style API (OpenRouter, DeepSeek, Ollama and so on). Add your API key and pick a model there. The key is stored encrypted and sent only to that provider.
-- **The assistant can work in your terminal** (with a model that supports tools). Its tools are `check`, `sendcmd` and `receive` for the open terminal tab, and `checkfile`, `editfile` and `removefile` for files on that server over SFTP. What it reads there is sent to your provider. Pick how much it may do on its own:
+- **The assistant can work in your terminal**. Its tools are `check`, `sendcmd` and `receive` for the open terminal tab, and `checkfile`, `editfile` and `removefile` for files on that server over SFTP. What it reads there is sent to your provider. Pick how much it may do on its own:
 
   | Mode | What runs without asking |
   |---|---|

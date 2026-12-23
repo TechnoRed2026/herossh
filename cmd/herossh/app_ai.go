@@ -156,6 +156,8 @@ func (a *appAPI) aiSave(in aiInput) error {
 // aiTarget is one request's worth of "where and how".
 type aiTarget struct {
 	id, format, base, key, model string
+	// textTag, when set, means tools are asked for in the text of the answer
+	textTag string
 }
 
 func (a *appAPI) aiTargetFor(id string) (aiTarget, error) {

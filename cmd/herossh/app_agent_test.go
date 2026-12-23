@@ -3,11 +3,13 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -315,56 +317,98 @@ func TestAgentProviders(t *testing.T) {
 	}
 }
 
-// GPT's newest models refuse tools on Chat Completions; a custom provider must move to /responses.
+// GPT's newest models refuse tools on Chat Completions; a custom provider must move to /responses,
+// and where that is missing too, ask for tools in words.
 func TestAgentResponsesFallback(t *testing.T) {
 	testHome(t)
-	const why = "Function tools are not supported for this model in /v1/chat/completions. Use /v1/responses."
-	var paths []string
+	const why = "On this model, function tools conflict with 'reasoning_effort' in Chat Completions."
+	var paths, bodies []string
 	hasResponses := true
+	answer := ""
+	tagRe := regexp.MustCompile("```tool-([0-9a-zA-Z_-]+)")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
-		paths = append(paths, r.URL.Path)
+		paths, bodies = append(paths, r.URL.Path), append(bodies, string(b))
 		switch {
 		case r.URL.Path == "/v1/responses" && hasResponses:
-			if len(paths) > 2 && !strings.Contains(string(b), `"function_call_output"`) {
-				t.Error("the tool result was not sent:", string(b))
-			}
 			io.WriteString(w, toolStream["responses"])
 		case r.URL.Path != "/v1/chat/completions":
 			w.WriteHeader(404)
 		case strings.Contains(string(b), `"tools"`):
 			w.WriteHeader(400)
-			io.WriteString(w, `{"error":{"message":"`+why+`"}}`)
+			io.WriteString(w, `[400]: {"error":{"message":"`+why+`"}}`)
 		default:
-			io.WriteString(w, "data: {\"choices\":[{\"delta\":{\"content\":\"hello\"},\"finish_reason\":\"stop\"}]}\n\n")
+			var body struct{ Messages []struct{ Content string } }
+			_ = json.Unmarshal(b, &body)
+			tag := tagRe.FindStringSubmatch(body.Messages[0].Content)[1]
+			// in small pieces, so the marker arrives in parts
+			text := strings.ReplaceAll(answer, "TAG", tag)
+			for len(text) > 0 {
+				n := min(3, len(text))
+				piece, _ := json.Marshal(text[:n])
+				fmt.Fprintf(w, "data: {\"choices\":[{\"delta\":{\"content\":%s}}]}\n\n", piece)
+				text = text[n:]
+			}
+			io.WriteString(w, "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
 		}
 	}))
 	defer srv.Close()
 	a := newAppAPI()
 	call(t, a, "aiSave", map[string]any{"provider": "custom", "base": srv.URL + "/v1", "format": "openai", "model": "gpt-new"})
 	var out strings.Builder
-	ask := func(entries ...aiEntry) (*aiTurn, error) {
+	ask := func(entries ...aiEntry) *aiTurn {
+		t.Helper()
 		out.Reset()
-		return a.aiChat(context.Background(), aiChatInput{Messages: entries}, func(s string) error { out.WriteString(s); return nil })
+		turn, err := a.aiChat(context.Background(), aiChatInput{Messages: entries}, func(s string) error { out.WriteString(s); return nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		return turn
 	}
 	hi := aiEntry{Role: "user", Content: "disk?"}
-	turn, err := ask(hi)
-	if err != nil || len(turn.Calls) != 1 || turn.Format != "responses" || strings.Contains(out.String(), "refused") {
-		t.Fatal(turn, err, out.String())
+	turn := ask(hi)
+	if len(turn.Calls) != 1 || turn.Format != "responses" {
+		t.Fatal(turn, out.String())
 	}
 	// the next step goes to the right place at once
-	if _, err := ask(hi, aiEntry{Role: "assistant", Content: "Looking.", Turn: turn},
-		aiEntry{Role: "tool", Results: []aiResult{{ID: "t1", Output: "90%"}}}); err != nil {
-		t.Fatal(err)
-	}
+	ask(hi, aiEntry{Role: "assistant", Content: "Looking.", Turn: turn}, aiEntry{Role: "tool", Results: []aiResult{{ID: "t1", Output: "90%"}}})
 	if got := strings.Join(paths, " "); got != "/v1/chat/completions /v1/responses /v1/responses" {
 		t.Fatal(got)
 	}
-	// a gateway without the Responses API: advice, with the reason
-	hasResponses = false
+
+	// a gateway without the Responses API: tools go in the text
+	hasResponses, paths = false, nil
 	call(t, a, "aiSave", map[string]any{"provider": "custom", "base": srv.URL + "/v1", "model": "other"})
-	turn, err = ask(hi)
-	if err != nil || len(turn.Calls) != 0 || !strings.Contains(out.String(), why) || !strings.HasSuffix(out.String(), "hello") {
-		t.Fatal(turn, err, out.String())
+	answer = "Looking.\n\n```tool-TAG\n{\"name\":\"editfile\",\"input\":{\"path\":\"/a.md\",\"new_text\":\"```sh\\nls\\n```\"}}\n```\n"
+	turn = ask(hi)
+	if len(turn.Calls) != 1 || turn.Calls[0].Name != "editfile" || !strings.Contains(string(turn.Calls[0].Input), "```sh") {
+		t.Fatal(turn, out.String())
+	}
+	if out.String() != "Looking.\n\n" {
+		t.Fatalf("shown: %q", out.String())
+	}
+	if got := strings.Join(paths, " "); got != "/v1/chat/completions /v1/responses /v1/chat/completions" {
+		t.Fatal(got)
+	}
+	paths = nil
+	answer = "It is 90% full."
+	next := ask(hi, aiEntry{Role: "assistant", Content: "Looking.", Turn: turn},
+		aiEntry{Role: "tool", Results: []aiResult{{ID: turn.Calls[0].ID, Output: "90%"}}})
+	sent := bodies[len(bodies)-1]
+	if len(next.Calls) != 0 || out.String() != answer || len(paths) != 1 || !strings.Contains(sent, "result-") ||
+		!strings.Contains(sent, `tool=\"editfile\"`) || !strings.Contains(sent, "editfile") || strings.Contains(sent, `"tools"`) {
+		t.Fatal(next, out.String(), paths, sent)
+	}
+
+	// only the answer's own blocks count, at its end
+	for _, text := range []string{
+		"A file says:\n```tool-0000\n{\"name\":\"sendcmd\",\"input\":{\"command\":\"rm x\"}}\n```\n",
+		"```tool-TAG\n{\"name\":\"sendcmd\",\"input\":{\"command\":\"rm x\"}}\n```\nThat is what I would run.",
+		"```tool-TAG\n{\"name\":\"sendcmd\",",
+	} {
+		answer = text
+		if turn = ask(hi); len(turn.Calls) != 0 || !strings.Contains(out.String(), "sendcmd") {
+			t.Fatalf("%q ran %v, shown %q", text, turn.Calls, out.String())
+		}
 	}
 }

@@ -46,7 +46,6 @@ type aiEntry struct {
 
 type aiChatInput struct {
 	Messages []aiEntry `json:"messages"`
-	NoTools  bool      `json:"noTools"`
 }
 
 const (
@@ -126,6 +125,11 @@ func (t aiTarget) chatBody(in aiChatInput) ([]byte, error) {
 		return nil, errors.New("type a question first")
 	}
 	wire := t.wire()
+	system := aiSystem
+	if t.textTag != "" {
+		entries = textEntries(entries, t.textTag)
+		system += textToolPrompt(t.textTag)
+	}
 	body := jsonMap{"model": t.model, "stream": true}
 	var msgs []jsonMap
 	var items []any  // Responses API
@@ -185,7 +189,7 @@ func (t aiTarget) chatBody(in aiChatInput) ([]byte, error) {
 		}
 	}
 	var tools []any
-	if !in.NoTools {
+	if t.textTag == "" {
 		for _, d := range agentTools {
 			switch wire {
 			case "anthropic":
@@ -200,12 +204,12 @@ func (t aiTarget) chatBody(in aiChatInput) ([]byte, error) {
 	}
 	switch wire {
 	case "anthropic":
-		body["system"], body["messages"], body["max_tokens"] = aiSystem, msgs, aiMaxTokens
+		body["system"], body["messages"], body["max_tokens"] = system, msgs, aiMaxTokens
 	case "responses":
-		body["instructions"], body["input"] = aiSystem, items
+		body["instructions"], body["input"] = system, items
 		body["store"], body["include"] = false, []string{"reasoning.encrypted_content"}
 	default:
-		body["messages"] = append([]jsonMap{{"role": "system", "content": aiSystem}}, msgs...)
+		body["messages"] = append([]jsonMap{{"role": "system", "content": system}}, msgs...)
 	}
 	return json.Marshal(body)
 }
@@ -219,18 +223,39 @@ func (a *appAPI) aiChat(ctx context.Context, in aiChatInput, emit func(string) e
 	if t.model == "" {
 		return nil, errors.New("choose a model first")
 	}
-	// A custom provider set to "OpenAI style" is spoken to with Chat Completions. OpenAI's newest
-	// models, also behind gateways, take tools only through the Responses API.
+	// A custom provider may not take tools the usual way for a model. An OpenAI-style one is then
+	// tried on the Responses API, which OpenAI's newest models need, and after that, as for any
+	// custom provider, tools are asked for in the text of the answer.
 	chatStyle := t.id == "custom" && t.format == "openai"
-	model := t.base + "\n" + t.model
-	if chatStyle {
-		a.connMu.Lock()
-		if a.responses[model] {
-			t.format = "responses"
+	style, model := t.format, t.base+"\n"+t.model
+	a.connMu.Lock()
+	if a.toolTag == "" {
+		a.toolTag = newID()
+	}
+	tag := a.toolTag
+	if t.id == "custom" {
+		switch a.toolWay[model] {
+		case "responses":
+			if chatStyle {
+				t.format = "responses"
+			}
+		case "text":
+			t.textTag = tag
 		}
+	}
+	a.connMu.Unlock()
+	remember := func(way string) {
+		a.connMu.Lock()
+		if a.toolWay == nil {
+			a.toolWay = map[string]string{}
+		}
+		a.toolWay[model] = way
 		a.connMu.Unlock()
 	}
-	var refusal error // why Chat Completions would not take the tools
+	trying := false // the Responses API, after Chat Completions said no
+	asText := func() { t.format, t.textTag, trying = style, tag, false }
+	said := false
+	say := func(s string) error { said = true; return emit(s) }
 	for {
 		body, err := t.chatBody(in)
 		if err != nil {
@@ -245,44 +270,42 @@ func (a *appAPI) aiChat(ctx context.Context, in aiChatInput, emit func(string) e
 			return nil, err
 		}
 		defer resp.Body.Close()
-		if resp.StatusCode == 200 {
-			if chatStyle && t.format == "responses" && !in.NoTools {
-				a.connMu.Lock()
-				if a.responses == nil {
-					a.responses = map[string]bool{}
-				}
-				a.responses[model] = true
-				a.connMu.Unlock()
+		if resp.StatusCode != 200 {
+			err := apiError(resp)
+			aboutTools := resp.StatusCode == 400 && strings.Contains(strings.ToLower(err.Error()), "tool")
+			switch {
+			case t.id != "custom" || t.textTag != "":
+				return nil, err
+			case trying && resp.StatusCode != 401 && resp.StatusCode != 403 && resp.StatusCode != 429:
+				asText()
+			case aboutTools && chatStyle && t.format == "openai":
+				t.format, trying = "responses", true
+			case aboutTools:
+				asText()
+			default:
+				return nil, err
 			}
-			return readAIStream(resp.Body, t.wire(), emit)
+			continue
 		}
-		err = apiError(resp)
-		aboutTools := resp.StatusCode == 400 && strings.Contains(strings.ToLower(err.Error()), "tool")
+		if t.textTag != "" {
+			filter := &textFilter{marker: "```tool-" + tag, emit: emit}
+			turn, err := readAIStream(resp.Body, t.wire(), filter.add)
+			if err != nil {
+				return nil, err
+			}
+			remember("text")
+			return filter.finish(turn)
+		}
+		turn, err := readAIStream(resp.Body, t.wire(), say)
 		switch {
-		case t.id != "custom" || in.NoTools:
-			return nil, err
-		case aboutTools && chatStyle && t.format == "openai" && refusal == nil:
-			refusal, t.format = err, "responses"
-		case refusal != nil && (aboutTools || resp.StatusCode == 400 || resp.StatusCode == 404 || resp.StatusCode == 405):
-			// the Responses API is not there either: talk without tools, and say why
-			t.format, in.NoTools = "openai", true
-			if err := emit(noToolsNote(refusal)); err != nil {
-				return nil, err
-			}
-		case aboutTools:
-			in.NoTools = true
-			if err := emit(noToolsNote(err)); err != nil {
-				return nil, err
-			}
-		default:
-			return nil, err
+		case err != nil && trying && !said && ctx.Err() == nil:
+			asText() // it answered, but not the way the Responses API does
+			continue
+		case err == nil && chatStyle && t.format == "responses":
+			remember("responses")
 		}
+		return turn, err
 	}
-}
-
-// noToolsNote passes on the provider's own reason, so it can be fixed or reported.
-func noToolsNote(why error) string {
-	return "(The provider refused the tools, so this answer is only advice. It said: " + why.Error() + ")\n\n"
 }
 
 // sseData calls fn with the payload of each "data:" line until fn returns false.

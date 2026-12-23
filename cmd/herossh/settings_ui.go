@@ -45,6 +45,10 @@ type release struct {
 
 // newest first
 var changelog = []release{
+	{"1.0.22", "2026-12-23", "tools on providers that refuse them", []string{
+		"+ When a custom provider refuses tools for a model, the assistant asks for them in its text instead",
+		"! The assistant no longer drops to advice only on such providers",
+	}},
 	{"1.0.21", "2026-12-23", "tools for newer GPT models on custom providers", []string{
 		"! A custom OpenAI-style provider now uses the Responses API when a model needs it for tools",
 		"! When a provider refuses tools, its reason is shown",
