@@ -45,6 +45,12 @@ type release struct {
 
 // newest first
 var changelog = []release{
+	{"1.0.18", "2026-12-23", "terminals, suggestions and an AI helper in the window", []string{
+		"+ Terminal tabs inside the window, with a server list on the side and quick connect",
+		"+ Command suggestions while you type, from your own commands and common ones",
+		"+ Ask AI panel for Claude, ChatGPT or your own provider, with your API key",
+		"+ New app icon for the window, the taskbar and herossh.exe",
+	}},
 	{"1.0.17", "2026-12-23", "redesigned graphical interface", []string{
 		"~ The window has a new layout: a session table with a details panel, a cleaner file manager and settings split into pages",
 		"+ Light and dark mode and six accent colors, a live preview of the terminal window, and drawn icons instead of emoji",

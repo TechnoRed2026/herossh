@@ -144,9 +144,12 @@ func (a *appAPI) closeAll() {
 	for _, j := range a.jobs {
 		j.stopLocked()
 	}
-	old := a.conns
-	a.conns = map[string]*appConn{}
+	old, terms := a.conns, a.terms
+	a.conns, a.terms = map[string]*appConn{}, map[string]*appTerm{}
 	a.connMu.Unlock()
+	for _, t := range terms {
+		t.close()
+	}
 	for _, c := range old {
 		_ = c.fs.Close()
 	}

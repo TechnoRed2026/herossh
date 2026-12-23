@@ -59,7 +59,10 @@ func testSFTP(t *testing.T) int {
 					}
 					go func() {
 						for r := range creqs {
-							_ = r.Reply(r.Type == "subsystem", nil)
+							_ = r.Reply(r.Type == "subsystem" || r.Type == "pty-req" || r.Type == "shell" || r.Type == "window-change", nil)
+							if r.Type == "shell" {
+								go fakeShell(ch)
+							}
 							if r.Type == "subsystem" {
 								go func() {
 									if s, err := sftp.NewServer(ch); err == nil {
@@ -75,6 +78,56 @@ func testSFTP(t *testing.T) int {
 		}
 	}()
 	return l.Addr().(*net.TCPAddr).Port
+}
+
+// fakeShell echoes what is typed like a shell does, hides what follows a password prompt and
+// ends on "exit".
+func fakeShell(ch ssh.Channel) {
+	const prompt = "u@test:~$ "
+	_, _ = ch.Write([]byte(prompt))
+	var line []byte
+	hidden := false
+	buf := make([]byte, 256)
+	for {
+		n, err := ch.Read(buf)
+		if err != nil {
+			return
+		}
+		for _, b := range buf[:n] {
+			switch {
+			case b == '\r':
+				cmd := string(line)
+				line = line[:0]
+				_, _ = ch.Write([]byte("\r\n"))
+				switch {
+				case hidden:
+					hidden = false
+					_, _ = ch.Write([]byte("done\r\n" + prompt))
+				case cmd == "exit":
+					_, _ = ch.SendRequest("exit-status", false, []byte{0, 0, 0, 0})
+					ch.Close()
+					return
+				case strings.HasPrefix(cmd, "sudo"):
+					hidden = true
+					_, _ = ch.Write([]byte("[sudo] password for u: "))
+				default:
+					_, _ = ch.Write([]byte("ran: " + cmd + "\r\n" + prompt))
+				}
+			case b == 0x7f:
+				if len(line) > 0 {
+					line = line[:len(line)-1]
+					if !hidden {
+						_, _ = ch.Write([]byte("\b \b"))
+					}
+				}
+			case b >= 0x20:
+				line = append(line, b)
+				if !hidden {
+					_, _ = ch.Write([]byte{b})
+				}
+			}
+		}
+	}
 }
 
 func testHome(t *testing.T) {

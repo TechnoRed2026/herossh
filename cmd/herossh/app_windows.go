@@ -41,10 +41,15 @@ func runApp() error {
 
 func appWindow() error {
 	data := filepath.Join(dataDir(), "webview-app")
+	// a covered window must keep reading its terminals
+	if os.Getenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS") == "" {
+		os.Setenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+			"--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows")
+	}
 	_ = os.MkdirAll(data, 0o700)
 	w := webview2.NewWithOptions(webview2.WebViewOptions{
 		DataPath:      data,
-		WindowOptions: webview2.WindowOptions{Title: "HeroSSH", Width: 1180, Height: 760, Center: true},
+		WindowOptions: webview2.WindowOptions{Title: "HeroSSH", Width: 1320, Height: 820, Center: true},
 	})
 	if w == nil {
 		return errors.New("WebView2 runtime not found (install Microsoft Edge WebView2)")

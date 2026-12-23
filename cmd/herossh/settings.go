@@ -92,8 +92,10 @@ type Settings struct {
 	LineHeight float64 `json:"line_height"`
 
 	// Graphical interface (herossh gui)
-	AppMode   string `json:"app_mode"`   // system|dark|light
-	AppAccent string `json:"app_accent"` // blue|teal|green|amber|rose|violet
+	AppMode      string `json:"app_mode"`       // system|dark|light
+	AppNoHistory bool   `json:"app_no_history"` // do not remember typed commands
+	AppNoSuggest bool   `json:"app_no_suggest"` // no suggestions while typing
+	AppAccent    string `json:"app_accent"`     // blue|teal|green|amber|rose|violet
 
 	// Connection
 	DefaultUser    string `json:"default_user"`

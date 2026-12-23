@@ -3,16 +3,10 @@
 package main
 
 import (
-	"bytes"
 	_ "embed"
-	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"html"
-	"image"
-	"image/color"
-	"image/png"
-	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -26,48 +20,9 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// appIcon draws the HeroSSH icon (rounded gradient square with a ">_" prompt) and wraps it as a PNG-in-ICO.
-func appIcon() []byte {
-	const n = 64
-	img := image.NewRGBA(image.Rect(0, 0, n, n))
-	inRR := func(x, y, r float64) bool {
-		cx, cy := math.Min(math.Max(x, r), n-r), math.Min(math.Max(y, r), n-r)
-		return (x-cx)*(x-cx)+(y-cy)*(y-cy) <= r*r
-	}
-	segDist := func(px, py, ax, ay, bx, by float64) float64 {
-		dx, dy := bx-ax, by-ay
-		t := math.Max(0, math.Min(1, ((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy)))
-		return math.Hypot(px-(ax+t*dx), py-(ay+t*dy))
-	}
-	for y := 0; y < n; y++ {
-		for x := 0; x < n; x++ {
-			fx, fy := float64(x)+.5, float64(y)+.5
-			if !inRR(fx, fy, 14) {
-				continue
-			}
-			t := (fx + fy) / (2 * n)
-			c := color.RGBA{uint8(123 + (255-123)*t), uint8(97 + (78-97)*t), uint8(255 + (205-255)*t), 255}
-			if segDist(fx, fy, 16, 20, 30, 32) < 4 || segDist(fx, fy, 30, 32, 16, 44) < 4 || segDist(fx, fy, 34, 46, 49, 46) < 4 {
-				c = color.RGBA{255, 255, 255, 255}
-			}
-			img.SetRGBA(x, y, c)
-		}
-	}
-	var pb bytes.Buffer
-	_ = png.Encode(&pb, img)
-	var b bytes.Buffer
-	_ = binary.Write(&b, binary.LittleEndian, []uint16{0, 1, 1})
-	b.Write([]byte{n, n, 0, 0})
-	_ = binary.Write(&b, binary.LittleEndian, []uint16{1, 32})
-	_ = binary.Write(&b, binary.LittleEndian, uint32(pb.Len()))
-	_ = binary.Write(&b, binary.LittleEndian, uint32(22))
-	b.Write(pb.Bytes())
-	return b.Bytes()
-}
-
 func setWindowIcon(hwnd unsafe.Pointer) {
 	path := filepath.Join(dataDir(), "herossh.ico")
-	if err := os.WriteFile(path, appIcon(), 0o600); err != nil {
+	if err := os.WriteFile(path, iconICO, 0o600); err != nil {
 		return
 	}
 	u32 := windows.NewLazySystemDLL("user32.dll")
@@ -84,27 +39,6 @@ func setWindowIcon(hwnd unsafe.Pointer) {
 		}
 	}
 }
-
-//go:embed web/xterm.js
-var xtermJS string
-
-//go:embed web/xterm.css
-var xtermCSS string
-
-//go:embed web/addon-fit.js
-var fitJS string
-
-//go:embed web/addon-webgl.js
-var webglJS string
-
-//go:embed web/addon-unicode11.js
-var uni11JS string
-
-//go:embed web/addon-web-links.js
-var linksJS string
-
-//go:embed web/addon-search.js
-var searchJS string
 
 //go:embed web/hero.js
 var heroJS string

@@ -24,6 +24,7 @@ type appAPI struct {
 	conns   map[string]*appConn
 	jobs    []*appJob
 	pending map[string]*untrustedHostKey // host keys waiting for the user's decision
+	terms   map[string]*appTerm
 
 	open func(name string) error // opens a terminal window
 }
@@ -31,7 +32,8 @@ type appAPI struct {
 func newAppAPI() *appAPI {
 	interactiveUnlock = false
 	noPrompt = true
-	return &appAPI{conns: map[string]*appConn{}, pending: map[string]*untrustedHostKey{}, open: openWindow}
+	return &appAPI{conns: map[string]*appConn{}, pending: map[string]*untrustedHostKey{},
+		terms: map[string]*appTerm{}, open: openWindow}
 }
 
 var errLocked = errors.New("locked")
@@ -302,7 +304,8 @@ func (a *appAPI) Call(method string, raw json.RawMessage) (any, error) {
 	var p struct {
 		ID, Pass, Current, Next, Path, Conn, User, Host, Fingerprint, From, To, Name, NewName, Job string
 		FromPath, ToPath                                                                           string
-		Index                                                                                      int
+		Index, Cols, Rows                                                                          int
+		Term, Cmd, Provider, URL                                                                   string
 		Overwrite                                                                                  bool
 		Items                                                                                      []appItem
 	}
@@ -364,6 +367,38 @@ func (a *appAPI) Call(method string, raw json.RawMessage) (any, error) {
 		return nil, a.remove(p.Conn, p.Path, p.Items)
 	case "copy":
 		return a.copy(p.From, p.FromPath, p.To, p.ToPath, p.Items, p.Overwrite)
+	case "termOpen":
+		return a.termOpen(p.ID, p.User, p.Pass, p.Cols, p.Rows)
+	case "termResize":
+		a.termResize(p.Term, p.Cols, p.Rows)
+		return nil, nil
+	case "termClose":
+		a.termClose(p.Term)
+		return nil, nil
+	case "history":
+		return a.historyList(), nil
+	case "historyAdd":
+		return nil, a.historyAdd(p.Cmd)
+	case "historyClear":
+		return nil, a.historyClear()
+	case "clipboard":
+		text, ok := readClipboard()
+		return map[string]any{"text": text, "ok": ok}, nil
+	case "openURL":
+		if !strings.HasPrefix(p.URL, "http://") && !strings.HasPrefix(p.URL, "https://") {
+			return nil, errors.New("only web links can be opened")
+		}
+		return nil, openURL(p.URL)
+	case "aiGet":
+		return a.aiGet(), nil
+	case "aiSave":
+		var in aiInput
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return nil, err
+		}
+		return nil, a.aiSave(in)
+	case "aiModels":
+		return a.aiModels(p.Provider)
 	case "jobs":
 		return a.jobList(), nil
 	case "cancel":
