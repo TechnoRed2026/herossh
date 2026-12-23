@@ -153,6 +153,7 @@ func (a *appAPI) closeAll() {
 	for _, c := range old {
 		_ = c.fs.Close()
 	}
+	a.closeArchives("")
 }
 
 const drivesPath = "@drives" // the "This PC" level on Windows
@@ -171,7 +172,17 @@ func (a *appAPI) list(conn, path string) (any, error) {
 		dir = f.Home()
 		path = dir
 	}
-	l, err := f.List(dir)
+	from, real, inArchive := f, dir, false
+	if conn == "local" {
+		a.closeArchives(path)
+		af, inside, in, done, err := a.localSide(dir)
+		if err != nil {
+			return nil, err
+		}
+		defer done()
+		from, real, inArchive = af, inside, in
+	}
+	l, err := from.List(real)
 	if err != nil {
 		return nil, err
 	}
@@ -190,7 +201,7 @@ func (a *appAPI) list(conn, path string) (any, error) {
 		}
 		out = append(out, appEntry{e.Name, e.Size, e.Dir, e.MTime.Unix(), e.Mode})
 	}
-	return map[string]any{"path": path, "parent": parent, "entries": out}, nil
+	return map[string]any{"path": path, "parent": parent, "entries": out, "readonly": inArchive}, nil
 }
 
 func checkNames(dir string, names ...string) error {
@@ -209,7 +220,7 @@ func (a *appAPI) mkdir(conn, dir, name string) error {
 	if err := checkNames(dir, name); err != nil {
 		return err
 	}
-	f, release, err := a.use(conn)
+	f, release, err := a.useToChange(conn, dir)
 	if err != nil {
 		return err
 	}
@@ -221,7 +232,7 @@ func (a *appAPI) rename(conn, dir, name, newName string) error {
 	if err := checkNames(dir, name, newName); err != nil {
 		return err
 	}
-	f, release, err := a.use(conn)
+	f, release, err := a.useToChange(conn, dir)
 	if err != nil {
 		return err
 	}
@@ -244,7 +255,7 @@ func (a *appAPI) remove(conn, dir string, items []appItem) error {
 			return err
 		}
 	}
-	f, release, err := a.use(conn)
+	f, release, err := a.useToChange(conn, dir)
 	if err != nil {
 		return err
 	}
@@ -259,12 +270,12 @@ func (a *appAPI) remove(conn, dir string, items []appItem) error {
 
 // existing returns which of the items are already in dir.
 func (a *appAPI) existing(conn, dir string, items []appItem) ([]string, error) {
-	f, release, err := a.use(conn)
+	f, real, _, release, err := a.useAt(conn, dir)
 	if err != nil {
 		return nil, err
 	}
 	defer release()
-	l, err := f.List(dir)
+	l, err := f.List(real)
 	if err != nil {
 		return nil, err
 	}
@@ -341,6 +352,11 @@ func (a *appAPI) copy(from, fromPath, to, toPath string, items []appItem, overwr
 	if err != nil {
 		return nil, err
 	}
+	if to == "local" {
+		if _, _, in := splitArchive(toPath); in {
+			return nil, errInArchive
+		}
+	}
 	if !overwrite {
 		ex, err := a.existing(to, toPath, items)
 		if err != nil {
@@ -349,6 +365,16 @@ func (a *appAPI) copy(from, fromPath, to, toPath string, items []appItem, overwr
 		if len(ex) > 0 {
 			return map[string]any{"exists": ex}, nil
 		}
+	}
+	// the folder on this computer: upload from inside an archive, never download into one
+	var here FS = localFS{}
+	herePath, release := fromPath, func() {}
+	if from == "local" {
+		var inside string
+		if here, inside, _, release, err = a.localSide(fromPath); err != nil {
+			return nil, err
+		}
+		herePath = inside
 	}
 	label := items[0].Name
 	if len(items) > 1 {
@@ -361,21 +387,22 @@ func (a *appAPI) copy(from, fromPath, to, toPath string, items []appItem, overwr
 	}
 	j := a.newJob(label)
 	go func() {
+		defer release()
 		rf, err := a.openForJob(s)
 		if err != nil {
 			a.finish(j, err)
 			return
 		}
 		defer rf.Close()
-		var src, dst FS = localFS{}, rf
+		src, dst, srcDir := here, rf, herePath
 		if from != "local" {
-			src, dst = rf, localFS{}
+			src, dst, srcDir = rf, FS(localFS{}), fromPath
 		}
 		var total int64
 		var files int
 		known, budget, deadline := true, 4000, time.Now().Add(2*time.Second)
 		for _, it := range items {
-			b, n, ok := scanPlan(src, src.Join(fromPath, it.Name), it.Dir, it.Size, &budget, deadline)
+			b, n, ok := scanPlan(src, src.Join(srcDir, it.Name), it.Dir, it.Size, &budget, deadline)
 			if !ok {
 				known = false
 				break
@@ -386,7 +413,7 @@ func (a *appAPI) copy(from, fromPath, to, toPath string, items []appItem, overwr
 			j.st.setPlan(total, files)
 		}
 		for _, it := range items {
-			if err = copyTree(src, src.Join(fromPath, it.Name), it.Dir, dst, dst.Join(toPath, it.Name), &j.st, j.cancel); err != nil {
+			if err = copyTree(src, src.Join(srcDir, it.Name), it.Dir, dst, dst.Join(toPath, it.Name), &j.st, j.cancel); err != nil {
 				break
 			}
 		}

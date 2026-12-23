@@ -45,6 +45,11 @@ type release struct {
 
 // newest first
 var changelog = []release{
+	{"1.0.23", "2026-12-24", "upload from zip files", []string{
+		"+ Double-click a zip or other archive in the file manager to open it and upload from inside",
+		"! Replacing a large file that is already on the server works",
+		"! A dragged file that cannot be read is explained instead of \"Failed to fetch\"",
+	}},
 	{"1.0.22", "2026-12-23", "tools on providers that refuse them", []string{
 		"+ When a custom provider refuses tools for a model, the assistant asks for them in its text instead",
 		"! The assistant no longer drops to advice only on such providers",

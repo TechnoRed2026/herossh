@@ -2,6 +2,10 @@
 
 // ───────────── files ─────────────
 
+// on this computer these open like folders
+const ARCHIVE = /\.(zip|jar|tar|tar\.(gz|bz2|xz|zst)|tgz|tbz2?|txz|tzst|rar|7z|cab)$/i;
+const canOpen = (p, e) => e.dir || (p.conn === 'local' && ARCHIVE.test(e.name));
+
 function joinPath(conn, dir, name) {
   if (dir === '@drives') return name;
   const sep = conn === 'local' && /^[A-Za-z]:|^\\\\/.test(dir) ? '\\' : '/';
@@ -40,7 +44,7 @@ async function go(i, path) {
     const r = await rpc('list', {conn, path});
     if (seq !== p.seq || p !== panes[i]) return;
     const keep = r.path === p.path ? p.sel : new Set();
-    Object.assign(p, {path: r.path, parent: r.parent, entries: r.entries, sel: new Set(r.entries.filter(e => keep.has(e.name)).map(e => e.name)), busy: ''});
+    Object.assign(p, {path: r.path, parent: r.parent, readonly: !!r.readonly, entries: r.entries, sel: new Set(r.entries.filter(e => keep.has(e.name)).map(e => e.name)), busy: ''});
   } catch (e) { fail(e); }
   drawPane(i);
 }
@@ -91,7 +95,12 @@ function wirePane(i) {
   el.addEventListener('drop', ev => {
     ev.preventDefault(); el.classList.remove('drop');
     if (ev.dataTransfer.types.includes('text/from' + (1 - i))) copy(1 - i);
-    else if (i === 1) upload([...ev.dataTransfer.items].map(it => ({file: it.getAsFile(), entry: it.webkitGetAsEntry?.()})));
+    else if (i === 1) upload([...ev.dataTransfer.items].map(it => {
+      const file = it.getAsFile(), entry = it.webkitGetAsEntry?.();
+      // read smaller files at once: an archive program removes its temporary copy soon
+      const data = file && !entry?.isDirectory && file.size <= 32 << 20 ? file.arrayBuffer().catch(() => null) : undefined;
+      return {file, entry, data};
+    }));
   });
 }
 
@@ -125,9 +134,9 @@ function crumbs(i) {
 }
 
 function fileMenu(ev, i, e) {
-  const p = panes[i], act = p.path !== '@drives', n = chosen(p).length;
+  const p = panes[i], act = p.path !== '@drives' && !p.readonly, n = chosen(p).length;
   menu(ev, [
-    e?.dir && n === 1 && {label: 'Open', icon: 'folder', run: () => go(i, joinPath(p.conn, p.path, e.name))},
+    e && canOpen(p, e) && n === 1 && {label: 'Open', icon: 'folder', run: () => go(i, joinPath(p.conn, p.path, e.name))},
     {label: i ? 'Download' : 'Upload', icon: i ? 'left' : 'right', disabled: !n || !panes[1 - i].conn, run: () => copy(i)}, '-',
     {label: 'Rename', icon: 'edit', disabled: !act || n !== 1, run: () => rename(i)},
     {label: 'New folder', icon: 'newfolder', disabled: !act, run: () => mkdir(i)},
@@ -155,17 +164,18 @@ function drawPane(i) {
   }
   const scroll = el.querySelector('.flist')?.scrollTop || 0, same = el.dataset.path === p.path;
   el.dataset.path = p.path;
-  const act = p.path !== '@drives';
+  const act = p.path !== '@drives' && !p.readonly;
   const status = h('div', {class: 'pfoot'});
   const order = sorted(p);
   let rows = [];
   const paint = () => {
     rows.forEach((r, k) => r.classList.toggle('sel', p.sel.has(order[k].name)));
     const sel = chosen(p), bytes = sel.reduce((a, e) => a + (e.dir ? 0 : e.size), 0);
-    status.textContent = sel.length ? `${sel.length} selected${bytes ? ', ' + size(bytes) : ''}` : `${order.length} item${order.length === 1 ? '' : 's'}`;
+    status.textContent = (sel.length ? `${sel.length} selected${bytes ? ', ' + size(bytes) : ''}` : `${order.length} item${order.length === 1 ? '' : 's'}`)
+      + (p.readonly ? '. Inside an archive, read only.' : '');
   };
   rows = order.map((e, n) => {
-    const tr = h('tr', {class: e.dir ? 'dir' : 'file', draggable: act},
+    const tr = h('tr', {class: e.dir ? 'dir' : 'file', draggable: p.path !== '@drives'},
       h('td', {title: e.name + (e.mode ? '\n' + e.mode : '')}, h('div', {class: 'cell'}, icon(e.dir ? 'folder' : 'file'), h('span', {}, e.name))),
       h('td', {}, e.dir ? '' : size(e.size)), h('td', {}, when(e.mtime)));
     tr.addEventListener('click', ev => {
@@ -179,7 +189,7 @@ function drawPane(i) {
       }
       paint();  // the rows are kept, so a double-click still works
     });
-    tr.addEventListener('dblclick', () => { if (e.dir) go(i, joinPath(p.conn, p.path, e.name)); else if (panes[1].conn) copy(i, [e]); });
+    tr.addEventListener('dblclick', () => { if (canOpen(p, e)) go(i, joinPath(p.conn, p.path, e.name)); else if (panes[1].conn) copy(i, [e]); });
     tr.addEventListener('contextmenu', ev => { ev.stopPropagation(); focusPane(i); if (!p.sel.has(e.name)) { p.sel = new Set([e.name]); paint(); } fileMenu(ev, i, e); });
     tr.addEventListener('dragstart', ev => {
       if (!p.sel.has(e.name)) { p.sel = new Set([e.name]); paint(); }
@@ -208,6 +218,7 @@ function drawPane(i) {
 
 async function mkdir(i) {
   const p = panes[i];
+  if (p.readonly) return;
   const name = await ask('New folder', 'Folder name', '', 'Create folder');
   if (!name) return;
   await rpc('mkdir', {conn: p.conn, path: p.path, name}).catch(fail);
@@ -216,7 +227,7 @@ async function mkdir(i) {
 
 async function rename(i) {
   const p = panes[i], sel = chosen(p);
-  if (p.path === '@drives') return;
+  if (p.path === '@drives' || p.readonly) return;
   if (sel.length !== 1) return toast('Select one item to rename.');
   const name = await ask('Rename', 'New name for ' + sel[0].name, sel[0].name, 'Rename');
   if (!name || name === sel[0].name) return;
@@ -226,7 +237,7 @@ async function rename(i) {
 
 async function remove(i) {
   const p = panes[i], sel = chosen(p);
-  if (!sel.length || p.path === '@drives') return;
+  if (!sel.length || p.path === '@drives' || p.readonly) return;
   const what = sel.length === 1 ? `"${sel[0].name}"` : `${sel.length} items`;
   const extra = sel.some(e => e.dir) ? '\nFolders are deleted with everything inside them.' : '';
   if (!await confirmBox('Delete', `Delete ${what} from ${p.title}?\n${p.path}${extra}\n\nThis cannot be undone.`, 'Delete', true)) return;
@@ -262,11 +273,20 @@ async function upload(dropped) {
   if (!p.conn) return toast('Connect to a server first.');
   const conn = p.conn, dir = p.path;
   if (dropped.some(d => d.entry?.isDirectory)) toast('Dropped folders are skipped. Copy a folder from the left side instead.', true);
-  const files = dropped.filter(d => d.file && !d.entry?.isDirectory).map(d => d.file);
-  for (const f of files) {
+  const files = dropped.filter(d => d.file && !d.entry?.isDirectory);
+  const lost = [];
+  for (const {file: f, data} of files) {
+    const content = data && await data;
+    if (data && !content) { lost.push(f.name); continue; }
     const send = async overwrite => {
       const q = new URLSearchParams({conn, dir, name: f.name, size: f.size, overwrite: overwrite ? '1' : '0'});
-      const r = await fetch('/upload?' + q, {method: 'POST', headers: {'X-Herossh-Token': token}, body: f});
+      let r;
+      try {
+        r = await fetch('/upload?' + q, {method: 'POST', headers: {'X-Herossh-Token': token}, body: content || f});
+      } catch {
+        if (await f.slice(0, 1).arrayBuffer().then(() => false, () => true)) { lost.push(f.name); return {}; }
+        throw new Error(f.name + ': the upload was interrupted.');
+      }
       const j = await r.json();
       if (j.error) throw new Error(f.name + ': ' + j.error);
       return j.ok;
@@ -278,6 +298,9 @@ async function upload(dropped) {
     } catch (e) { fail(e); }
     poll();
   }
+  if (lost.length) await confirmBox('These files could not be read', lost.slice(0, 8).join('\n') +
+    '\n\nThis happens when dragging out of a zip or archive window, which only lends a temporary copy. ' +
+    'In HeroSSH, double-click the archive on the left side and upload from inside it, or extract it first.', 'OK');
 }
 
 // poll follows the running transfers and reloads the panes when one ends.
@@ -326,7 +349,7 @@ document.addEventListener('keydown', ev => {
   else if (ev.key === 'F2') rename(i);
   else if (ev.key === 'F5') go(i, p.path);
   else if (ev.key === 'Backspace' && p.parent) go(i, p.parent);
-  else if (ev.key === 'Enter') { const s = chosen(p); if (s.length === 1 && s[0].dir) go(i, joinPath(p.conn, p.path, s[0].name)); else copy(i); }
+  else if (ev.key === 'Enter') { const s = chosen(p); if (s.length === 1 && canOpen(p, s[0])) go(i, joinPath(p.conn, p.path, s[0].name)); else copy(i); }
   else if ((ev.ctrlKey || ev.metaKey) && ev.key === 'a') { p.sel = new Set(p.entries.map(e => e.name)); drawPane(i); }
   else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
     const order = sorted(p);

@@ -135,6 +135,8 @@ func appHandler(a *appAPI, addr, token string, quit func()) http.Handler {
 			size = -1
 		}
 		v, err := a.upload(q.Get("conn"), q.Get("dir"), q.Get("name"), size, q.Get("overwrite") == "1", r.Body)
+		// an answer sent while the page is still sending gets lost: take the rest first
+		_, _ = io.Copy(io.Discard, r.Body)
 		reply(w, v, err)
 	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

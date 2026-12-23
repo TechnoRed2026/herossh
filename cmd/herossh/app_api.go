@@ -28,6 +28,8 @@ type appAPI struct {
 
 	upd   appUpdate
 	undos map[string]agentUndoInfo // guarded by connMu
+	// archives opened in the local side of the file manager, guarded by connMu
+	archives map[string]*appArchive
 	// how custom models that refuse the usual tools are spoken to: "responses" or "text".
 	// toolTag names the blocks of the text way. Both guarded by connMu
 	toolWay map[string]string
