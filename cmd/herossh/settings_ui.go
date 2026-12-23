@@ -45,6 +45,10 @@ type release struct {
 
 // newest first
 var changelog = []release{
+	{"1.0.21", "2026-12-23", "tools for newer GPT models on custom providers", []string{
+		"! A custom OpenAI-style provider now uses the Responses API when a model needs it for tools",
+		"! When a provider refuses tools, its reason is shown",
+	}},
 	{"1.0.20", "2026-12-23", "the assistant can work in your terminal", []string{
 		"+ Ask AI can now use your open terminal tab: check, sendcmd and receive",
 		"+ It can read, change and delete files on that server: checkfile, editfile and removefile",

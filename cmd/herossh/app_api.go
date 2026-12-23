@@ -28,7 +28,9 @@ type appAPI struct {
 
 	upd   appUpdate
 	undos map[string]agentUndoInfo // guarded by connMu
-	open  func(name string) error  // opens a terminal window
+	// custom models that take tools only through the Responses API, guarded by connMu
+	responses map[string]bool
+	open      func(name string) error // opens a terminal window
 }
 
 func newAppAPI() *appAPI {

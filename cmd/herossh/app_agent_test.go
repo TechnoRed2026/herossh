@@ -314,3 +314,57 @@ func TestAgentProviders(t *testing.T) {
 		t.Fatal(out.String(), err)
 	}
 }
+
+// GPT's newest models refuse tools on Chat Completions; a custom provider must move to /responses.
+func TestAgentResponsesFallback(t *testing.T) {
+	testHome(t)
+	const why = "Function tools are not supported for this model in /v1/chat/completions. Use /v1/responses."
+	var paths []string
+	hasResponses := true
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		paths = append(paths, r.URL.Path)
+		switch {
+		case r.URL.Path == "/v1/responses" && hasResponses:
+			if len(paths) > 2 && !strings.Contains(string(b), `"function_call_output"`) {
+				t.Error("the tool result was not sent:", string(b))
+			}
+			io.WriteString(w, toolStream["responses"])
+		case r.URL.Path != "/v1/chat/completions":
+			w.WriteHeader(404)
+		case strings.Contains(string(b), `"tools"`):
+			w.WriteHeader(400)
+			io.WriteString(w, `{"error":{"message":"`+why+`"}}`)
+		default:
+			io.WriteString(w, "data: {\"choices\":[{\"delta\":{\"content\":\"hello\"},\"finish_reason\":\"stop\"}]}\n\n")
+		}
+	}))
+	defer srv.Close()
+	a := newAppAPI()
+	call(t, a, "aiSave", map[string]any{"provider": "custom", "base": srv.URL + "/v1", "format": "openai", "model": "gpt-new"})
+	var out strings.Builder
+	ask := func(entries ...aiEntry) (*aiTurn, error) {
+		out.Reset()
+		return a.aiChat(context.Background(), aiChatInput{Messages: entries}, func(s string) error { out.WriteString(s); return nil })
+	}
+	hi := aiEntry{Role: "user", Content: "disk?"}
+	turn, err := ask(hi)
+	if err != nil || len(turn.Calls) != 1 || turn.Format != "responses" || strings.Contains(out.String(), "refused") {
+		t.Fatal(turn, err, out.String())
+	}
+	// the next step goes to the right place at once
+	if _, err := ask(hi, aiEntry{Role: "assistant", Content: "Looking.", Turn: turn},
+		aiEntry{Role: "tool", Results: []aiResult{{ID: "t1", Output: "90%"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(paths, " "); got != "/v1/chat/completions /v1/responses /v1/responses" {
+		t.Fatal(got)
+	}
+	// a gateway without the Responses API: advice, with the reason
+	hasResponses = false
+	call(t, a, "aiSave", map[string]any{"provider": "custom", "base": srv.URL + "/v1", "model": "other"})
+	turn, err = ask(hi)
+	if err != nil || len(turn.Calls) != 0 || !strings.Contains(out.String(), why) || !strings.HasSuffix(out.String(), "hello") {
+		t.Fatal(turn, err, out.String())
+	}
+}

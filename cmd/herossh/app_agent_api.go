@@ -219,6 +219,18 @@ func (a *appAPI) aiChat(ctx context.Context, in aiChatInput, emit func(string) e
 	if t.model == "" {
 		return nil, errors.New("choose a model first")
 	}
+	// A custom provider set to "OpenAI style" is spoken to with Chat Completions. OpenAI's newest
+	// models, also behind gateways, take tools only through the Responses API.
+	chatStyle := t.id == "custom" && t.format == "openai"
+	model := t.base + "\n" + t.model
+	if chatStyle {
+		a.connMu.Lock()
+		if a.responses[model] {
+			t.format = "responses"
+		}
+		a.connMu.Unlock()
+	}
+	var refusal error // why Chat Completions would not take the tools
 	for {
 		body, err := t.chatBody(in)
 		if err != nil {
@@ -233,20 +245,44 @@ func (a *appAPI) aiChat(ctx context.Context, in aiChatInput, emit func(string) e
 			return nil, err
 		}
 		defer resp.Body.Close()
-		if resp.StatusCode != 200 {
-			err := apiError(resp)
-			// some models of other providers cannot use tools: talk without them
-			if t.id == "custom" && !in.NoTools && resp.StatusCode == 400 && strings.Contains(strings.ToLower(err.Error()), "tool") {
-				in.NoTools = true
-				if err := emit("(This model cannot use tools, so it can only give advice.)\n\n"); err != nil {
-					return nil, err
+		if resp.StatusCode == 200 {
+			if chatStyle && t.format == "responses" && !in.NoTools {
+				a.connMu.Lock()
+				if a.responses == nil {
+					a.responses = map[string]bool{}
 				}
-				continue
+				a.responses[model] = true
+				a.connMu.Unlock()
 			}
+			return readAIStream(resp.Body, t.wire(), emit)
+		}
+		err = apiError(resp)
+		aboutTools := resp.StatusCode == 400 && strings.Contains(strings.ToLower(err.Error()), "tool")
+		switch {
+		case t.id != "custom" || in.NoTools:
+			return nil, err
+		case aboutTools && chatStyle && t.format == "openai" && refusal == nil:
+			refusal, t.format = err, "responses"
+		case refusal != nil && (aboutTools || resp.StatusCode == 400 || resp.StatusCode == 404 || resp.StatusCode == 405):
+			// the Responses API is not there either: talk without tools, and say why
+			t.format, in.NoTools = "openai", true
+			if err := emit(noToolsNote(refusal)); err != nil {
+				return nil, err
+			}
+		case aboutTools:
+			in.NoTools = true
+			if err := emit(noToolsNote(err)); err != nil {
+				return nil, err
+			}
+		default:
 			return nil, err
 		}
-		return readAIStream(resp.Body, t.wire(), emit)
 	}
+}
+
+// noToolsNote passes on the provider's own reason, so it can be fixed or reported.
+func noToolsNote(why error) string {
+	return "(The provider refused the tools, so this answer is only advice. It said: " + why.Error() + ")\n\n"
 }
 
 // sseData calls fn with the payload of each "data:" line until fn returns false.
