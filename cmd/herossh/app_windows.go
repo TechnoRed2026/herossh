@@ -8,9 +8,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"syscall"
+	"unsafe"
 
 	"github.com/jchv/go-webview2"
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 )
 
 const appChildEnv = "HEROSSH_GUI_CHILD"
@@ -49,6 +51,7 @@ func appWindow() error {
 	}
 	defer w.Destroy()
 	setWindowIcon(w.Window())
+	setTitleBar(w.Window(), LoadSettings().AppMode)
 	url, stop, err := startApp(newAppAPI(), func() { w.Dispatch(func() { w.Terminate() }) })
 	if err != nil {
 		return err
@@ -57,4 +60,23 @@ func appWindow() error {
 	w.Navigate(url)
 	w.Run()
 	return nil
+}
+
+// setTitleBar makes the window's title bar dark or light like the page under it.
+func setTitleBar(hwnd unsafe.Pointer, mode string) {
+	dark := int32(1)
+	if mode == "light" {
+		dark = 0
+	} else if mode == "system" {
+		if k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`, registry.QUERY_VALUE); err == nil {
+			if v, _, err := k.GetIntegerValue("AppsUseLightTheme"); err == nil && v == 1 {
+				dark = 0
+			}
+			k.Close()
+		}
+	}
+	set := windows.NewLazySystemDLL("dwmapi.dll").NewProc("DwmSetWindowAttribute")
+	if set.Find() == nil { // 20 = DWMWA_USE_IMMERSIVE_DARK_MODE (Windows 10 2004 and newer)
+		_, _, _ = set.Call(uintptr(hwnd), 20, uintptr(unsafe.Pointer(&dark)), unsafe.Sizeof(dark))
+	}
 }

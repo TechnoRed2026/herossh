@@ -103,7 +103,7 @@ Every button in the footer is clickable. Animations can be turned off in **Setti
 herossh gui
 ```
 
-The same sessions and settings in a window: add, edit and import sessions, open terminals, move files between two panes (drag and drop, or drop files from your desktop on the server side), change the theme and the master password. A new server key is shown to you before it is saved.
+The same sessions and settings in a window: add, edit and import sessions, open terminals, move files between two panes (drag and drop, or drop files from your desktop on the server side), change the settings and the master password. The window has light and dark mode, six accent colors and a live preview of the terminal theme. A new server key is shown to you before it is saved.
 
 On Windows it is its own window (WebView2). Closing it stops running transfers. On Linux it opens in your web browser; keep the `herossh gui` command running, and stop it with Ctrl+C or **Quit**. It only listens on your own computer, and the address carries a random key.
 

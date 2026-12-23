@@ -82,7 +82,7 @@ type Settings struct {
 	SessTheme  string  `json:"session_theme"` // SSH session windows
 	NoIcons    bool    `json:"no_icons"`
 	NoAnim     bool    `json:"no_anim"` // manager: turn off transitions, easing and the drifting gradient
-	Cursor     string  `json:"cursor"` // block|bar|underline
+	Cursor     string  `json:"cursor"`  // block|bar|underline
 	Blink      bool    `json:"cursor_blink"`
 	Scrollback int     `json:"scrollback"`
 	WinLayout  string  `json:"win_layout"` // clean|statusbar|header|full|framed
@@ -90,6 +90,10 @@ type Settings struct {
 	MgrLayout  string  `json:"mgr_layout"` // full|compact|minimal (manager TUI)
 	LinkCtrl   bool    `json:"link_ctrl"`
 	LineHeight float64 `json:"line_height"`
+
+	// Graphical interface (herossh gui)
+	AppMode   string `json:"app_mode"`   // system|dark|light
+	AppAccent string `json:"app_accent"` // blue|teal|green|amber|rose|violet
 
 	// Connection
 	DefaultUser    string `json:"default_user"`
@@ -126,7 +130,7 @@ const defaultFont = "JetBrainsMono Nerd Font"
 func defaultSettings() Settings {
 	return Settings{FontFamily: defaultFont, FontSize: 15, Theme: "hero", SessTheme: "hero", Cursor: "block", Blink: true, Scrollback: 10000,
 		WinLayout: "statusbar", MgrLayout: "full", WinPadding: 6, LinkCtrl: true, LineHeight: 1.0, DefaultPort: 22, ConnectTimeout: 20, KeepAlive: 30, HostKeyPolicy: "ask",
-		TermType: "xterm-256color", RightClickPaste: true, MCPTimeout: 30}
+		TermType: "xterm-256color", RightClickPaste: true, MCPTimeout: 30, AppMode: "dark", AppAccent: "blue"}
 }
 
 func settingsPath() string { return filepath.Join(dataDir(), "settings.json") }
@@ -146,6 +150,16 @@ func LoadSettings() Settings {
 	case "clean", "statusbar", "header", "full", "framed":
 	default:
 		s.WinLayout = "statusbar"
+	}
+	switch s.AppMode {
+	case "system", "dark", "light":
+	default:
+		s.AppMode = "dark"
+	}
+	switch s.AppAccent {
+	case "blue", "teal", "green", "amber", "rose", "violet":
+	default:
+		s.AppAccent = "blue"
 	}
 	switch s.GProxyType {
 	case "socks5", "socks4", "http", "system":

@@ -212,11 +212,11 @@ func (a *appAPI) state() (any, error) {
 	defer a.mu.Unlock()
 	cfg := LoadSettings()
 	type theme struct {
-		Name, BG, FG, A1, A2, A3, Green, Yellow, Red string
+		Name, BG, FG, Cursor, Selection, A1, A2, A3, Green, Yellow, Red string
 	}
 	var th []theme
 	for _, t := range themes {
-		th = append(th, theme{t.Name, t.BG, t.FG, t.A1, t.A2, t.A3, t.Green, t.Yellow, t.Red})
+		th = append(th, theme{t.Name, t.BG, t.FG, t.Cursor, t.Selection, t.A1, t.A2, t.A3, t.Green, t.Yellow, t.Red})
 	}
 	type source struct{ Name, Desc string }
 	var src []source
@@ -226,7 +226,7 @@ func (a *appAPI) state() (any, error) {
 	hasProxyPass := cfg.GProxyPass != ""
 	cfg.GProxyPass = ""
 	out := map[string]any{"version": version, "settings": cfg, "hasProxyPass": hasProxyPass, "themes": th,
-		"importSources": src, "hasDrives": hasDrives, "locked": false, "encrypted": false, "sessions": []appSession{}}
+		"importSources": src, "hasDrives": hasDrives, "fonts": installedFonts(), "locked": false, "encrypted": false, "sessions": []appSession{}}
 	st, err := a.store()
 	if errors.Is(err, errLocked) {
 		out["locked"], out["encrypted"] = true, true
