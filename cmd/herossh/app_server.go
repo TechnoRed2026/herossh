@@ -174,6 +174,9 @@ var aiJS []byte
 //go:embed web/agent.js
 var agentJS []byte
 
+//go:embed web/monitor.js
+var monitorJS []byte
+
 //go:embed web/update.js
 var updateJS []byte
 
@@ -182,8 +185,9 @@ func appAssets() map[string]appAsset {
 	m := map[string]appAsset{
 		"/app.css": {css, appCSS}, "/app.js": {js, appJS}, "/files.js": {js, filesJS}, "/settings.js": {js, settingsJS},
 		"/term.js": {js, termJS}, "/ai.js": {js, aiJS}, "/update.js": {js, updateJS}, "/agent.js": {js, agentJS},
-		"/icon.png":  {"image/png", iconPNG},
-		"/xterm.css": {css, []byte(xtermCSS)}, "/xterm.js": {js, []byte(xtermJS)},
+		"/monitor.js": {js, monitorJS},
+		"/icon.png":   {"image/png", iconPNG},
+		"/xterm.css":  {css, []byte(xtermCSS)}, "/xterm.js": {js, []byte(xtermJS)},
 	}
 	for name, src := range map[string]string{"fit": fitJS, "webgl": webglJS, "unicode11": uni11JS, "web-links": linksJS, "search": searchJS} {
 		m["/addon-"+name+".js"] = appAsset{js, []byte(src)}

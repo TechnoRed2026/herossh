@@ -97,6 +97,14 @@ type Settings struct {
 	AppNoSuggest bool   `json:"app_no_suggest"` // no suggestions while typing
 	AppAccent    string `json:"app_accent"`     // blue|teal|green|amber|rose|violet
 
+	// Server monitor under the terminals of the graphical interface
+	MonitorOff      bool   `json:"monitor_off"`
+	MonitorEvery    int    `json:"monitor_every"` // seconds between readings
+	MonitorItems    string `json:"monitor_items"` // what the bar shows, in order
+	MonitorDisks    string `json:"monitor_disks"` // root|fullest|all
+	MonitorWarn     int    `json:"monitor_warn"`  // percent from which a value is marked
+	MonitorNoGraphs bool   `json:"monitor_no_graphs"`
+
 	// Connection
 	DefaultUser    string `json:"default_user"`
 	DefaultPort    int    `json:"default_port"`
@@ -132,7 +140,8 @@ const defaultFont = "JetBrainsMono Nerd Font"
 func defaultSettings() Settings {
 	return Settings{FontFamily: defaultFont, FontSize: 15, Theme: "hero", SessTheme: "hero", Cursor: "block", Blink: true, Scrollback: 10000,
 		WinLayout: "statusbar", MgrLayout: "full", WinPadding: 6, LinkCtrl: true, LineHeight: 1.0, DefaultPort: 22, ConnectTimeout: 20, KeepAlive: 30, HostKeyPolicy: "ask",
-		TermType: "xterm-256color", RightClickPaste: true, MCPTimeout: 30, AppMode: "dark", AppAccent: "blue"}
+		TermType: "xterm-256color", RightClickPaste: true, MCPTimeout: 30, AppMode: "dark", AppAccent: "blue",
+		MonitorEvery: 3, MonitorItems: defaultMonitorItems, MonitorDisks: "root", MonitorWarn: 85}
 }
 
 func settingsPath() string { return filepath.Join(dataDir(), "settings.json") }
@@ -163,6 +172,20 @@ func LoadSettings() Settings {
 	default:
 		s.AppAccent = "blue"
 	}
+	switch s.MonitorEvery {
+	case 1, 2, 3, 5, 10, 30:
+	default:
+		s.MonitorEvery = 3
+	}
+	switch s.MonitorDisks {
+	case "root", "fullest", "all":
+	default:
+		s.MonitorDisks = "root"
+	}
+	if s.MonitorWarn < 50 || s.MonitorWarn > 99 {
+		s.MonitorWarn = 85
+	}
+	s.MonitorItems = cleanMonitorItems(s.MonitorItems)
 	switch s.GProxyType {
 	case "socks5", "socks4", "http", "system":
 	default:

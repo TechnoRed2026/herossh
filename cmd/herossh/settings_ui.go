@@ -45,6 +45,11 @@ type release struct {
 
 // newest first
 var changelog = []release{
+	{"1.0.25", "2026-12-25", "server monitor", []string{
+		"+ Live CPU, memory, disk, network and more under each terminal, for Linux servers",
+		"+ Details panel with graphs, every disk and network card, busiest processes and signed-in users",
+		"+ Settings > Server monitor: pick what the bar shows, its order and how often it reads",
+	}},
 	{"1.0.24", "2026-12-24", "drop whole folders", []string{
 		"+ Drop folders onto the server side of the file manager, also out of a zip window",
 		"+ One drop is one transfer, with one progress bar and one question about replacing",

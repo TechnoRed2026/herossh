@@ -2,7 +2,7 @@
 
 // ───────────── settings ─────────────
 
-const SECTIONS = [['appearance', 'Appearance'], ['terminal', 'Terminal window'], ['connection', 'Connections'], ['proxy', 'Proxy'], ['security', 'Security'], ['help', 'Suggestions and AI'], ['tui', 'Text interface'], ['ai', 'AI assistants'], ['updates', 'Updates']];
+const SECTIONS = [['appearance', 'Appearance'], ['terminal', 'Terminal window'], ['monitor', 'Server monitor'], ['connection', 'Connections'], ['proxy', 'Proxy'], ['security', 'Security'], ['help', 'Suggestions and AI'], ['tui', 'Text interface'], ['ai', 'AI assistants'], ['updates', 'Updates']];
 const ACCENTS = {blue: '#4a84f0', teal: '#1fa595', green: '#3fa04a', amber: '#c4860f', rose: '#d9527a', violet: '#8a6ee0'};
 
 function changed() {
@@ -65,6 +65,7 @@ const browseButton = key => btn('Browse', async ev => {
 
 const PAGES = {
   updates: () => updatesPage(),
+  monitor: () => monitorPage(),
   appearance: () => [
     h('h2', {}, 'This window'),
     seg('app_mode', 'Mode', 'Light, dark, or whatever your computer uses.', [['system', 'System'], ['dark', 'Dark'], ['light', 'Light']]),

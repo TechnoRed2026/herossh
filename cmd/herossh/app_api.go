@@ -321,6 +321,7 @@ func (a *appAPI) Call(method string, raw json.RawMessage) (any, error) {
 		Total                                                                                      int64
 		Files                                                                                      int
 		Sub, Failed                                                                                string
+		Detail                                                                                     bool
 	}
 	if method != "saveSession" && method != "saveSettings" {
 		if err := json.Unmarshal(raw, &p); err != nil {
@@ -438,6 +439,8 @@ func (a *appAPI) Call(method string, raw json.RawMessage) (any, error) {
 		return nil, a.aiSave(in)
 	case "aiModels":
 		return a.aiModels(p.Provider)
+	case "monitor":
+		return a.monitor(p.Term, p.Detail)
 	case "dropCheck":
 		if err := checkNames(p.Path); err != nil {
 			return nil, err

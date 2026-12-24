@@ -24,6 +24,7 @@ type appTerm struct {
 	attached atomic.Bool
 	lastIn   atomic.Int64
 	inMu     sync.Mutex
+	mon      monState
 }
 
 func (t *appTerm) close() {

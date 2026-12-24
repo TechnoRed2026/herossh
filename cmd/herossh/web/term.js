@@ -52,8 +52,10 @@ function applyTermLook() {
     Object.assign(t.term.options, {theme: termTheme(), fontFamily: termFont(), fontSize: c.font_size, lineHeight: c.line_height,
       cursorStyle: c.cursor, cursorBlink: c.cursor_blink, scrollback: c.scrollback});
     t.el.style.setProperty('--termbg', t.term.options.theme.background);
+    drawMonitor(t);
     fitTab(t);
   }
+  monitorTick();
 }
 
 const post = (path, body) => fetch(path, {method: 'POST', headers: {'X-Herossh-Token': token}, body});
@@ -107,6 +109,7 @@ function makeTab(s, title) {
   const pop = h('div', {class: 'sugg', hidden: true, role: 'listbox', 'aria-label': 'Command suggestions'});
   const screen = h('div', {class: 'screen'});
   const openFind = () => { findBar.hidden = false; findBox.focus(); findBox.select(); };
+  const monitor = makeMonitor(t);
   t.el = h('div', {class: 'term', hidden: true},
     h('header', {class: 'thead'},
       dot,
@@ -117,7 +120,8 @@ function makeTab(s, title) {
         btn('Files', () => { const x = session(); if (x) openFiles(x); }, 'quiet', 'folder', {title: 'Browse files on this server'}),
         btn('New tab', () => { const x = session(); if (x) openTerminal(x); }, 'quiet', 'plus', {title: 'Another terminal on this server'}),
         power)),
-    h('div', {class: 'screenwrap'}, screen, findBar, pop));
+    h('div', {class: 'screenwrap'}, screen, findBar, pop),
+    monitor);
   t.el.style.setProperty('--termbg', term.options.theme.background);
   Object.assign(t, {screen, pop, state, dot, shell, power});
   // the shell's own title, often the current folder; it comes from the server, so it is only ever text
@@ -173,6 +177,8 @@ async function showTab(t) {
   view = 'term';
   for (const x of tabs) x.el.hidden = x !== t;
   drawView(); drawTabs(); drawSide();
+  drawMonitor(t);
+  monitorTick();
   requestAnimationFrame(() => { fitTab(t); t.term.focus(); });
 }
 
@@ -229,6 +235,7 @@ async function connectTab(t) {
     t.id = ''; t.line = ''; hideSuggest(t);
     t.term.write(`\x1b[0m\x1b[?1049l\x1b[?1000l\x1b[?1006l\x1b[?2004l\x1b[?25h\r\n\x1b[2m${why} Press Enter to connect again.\x1b[0m\r\n`);
     setState(t, 'Not connected');
+    monitorReset(t);
   };
   let r;
   try {
@@ -240,6 +247,7 @@ async function connectTab(t) {
   setState(t, `${s.user || S.settings.default_user || ''}${s.user || S.settings.default_user ? '@' : ''}${address(s)}`);
   if (!t.el.hidden && view === 'term') t.term.focus();
   t.term.write('\x1b[2J\x1b[H');
+  monitorReset(t);
   try {
     const res = await post('/term/stream?id=' + t.id);
     if (!res.ok) throw new Error('the terminal is gone');

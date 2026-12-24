@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -59,7 +60,10 @@ func testSFTP(t *testing.T) int {
 					}
 					go func() {
 						for r := range creqs {
-							_ = r.Reply(r.Type == "subsystem" || r.Type == "pty-req" || r.Type == "shell" || r.Type == "window-change", nil)
+							_ = r.Reply(r.Type == "subsystem" || r.Type == "pty-req" || r.Type == "shell" || r.Type == "window-change" || r.Type == "exec", nil)
+							if r.Type == "exec" && len(r.Payload) > 4 {
+								go runExec(ch, string(r.Payload[4:]))
+							}
 							if r.Type == "shell" {
 								go fakeShell(ch)
 							}
@@ -78,6 +82,18 @@ func testSFTP(t *testing.T) int {
 		}
 	}()
 	return l.Addr().(*net.TCPAddr).Port
+}
+
+// runExec runs a command on this computer, as a server would.
+func runExec(ch ssh.Channel, command string) {
+	cmd := exec.Command("sh", "-c", command)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = ch, ch, ch.Stderr()
+	status := byte(0)
+	if cmd.Run() != nil {
+		status = 1
+	}
+	_, _ = ch.SendRequest("exit-status", false, []byte{0, 0, 0, status})
+	_ = ch.Close()
 }
 
 // fakeShell echoes what is typed like a shell does, hides what follows a password prompt and
