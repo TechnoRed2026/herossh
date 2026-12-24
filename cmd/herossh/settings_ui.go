@@ -45,6 +45,13 @@ type release struct {
 
 // newest first
 var changelog = []release{
+	{"1.0.26", "2026-12-25", "copy and paste", []string{
+		"+ Ctrl+C copies the selected text and Ctrl+V pastes in the window's terminals",
+		"+ Right click copies a selection, or pastes when there is none",
+		"+ Programs on the server such as Codex, tmux and vim can copy to your clipboard",
+		"+ Shift and drag selects in programs that take the mouse, and copies when you let go",
+		"! Long pastes are no longer cut off at 1 MB",
+	}},
 	{"1.0.25", "2026-12-25", "server monitor", []string{
 		"+ Live CPU, memory, disk, network and more under each terminal, for Linux servers",
 		"+ Details panel with graphs, every disk and network card, busiest processes and signed-in users",

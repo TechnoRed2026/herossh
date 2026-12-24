@@ -128,6 +128,8 @@ type Settings struct {
 	TermType        string `json:"term_type"`
 	CopyOnSelect    bool   `json:"copy_on_select"`
 	RightClickPaste bool   `json:"right_click_paste"`
+	CtrlCV          bool   `json:"ctrl_cv"`     // Ctrl+C copies a selection, Ctrl+V pastes
+	ServerCopy      bool   `json:"server_copy"` // programs on the server may set the clipboard (OSC 52)
 
 	// MCP server (herossh --mcp)
 	MCPEnabled   bool `json:"mcp_enabled"`
@@ -140,7 +142,7 @@ const defaultFont = "JetBrainsMono Nerd Font"
 func defaultSettings() Settings {
 	return Settings{FontFamily: defaultFont, FontSize: 15, Theme: "hero", SessTheme: "hero", Cursor: "block", Blink: true, Scrollback: 10000,
 		WinLayout: "statusbar", MgrLayout: "full", WinPadding: 6, LinkCtrl: true, LineHeight: 1.0, DefaultPort: 22, ConnectTimeout: 20, KeepAlive: 30, HostKeyPolicy: "ask",
-		TermType: "xterm-256color", RightClickPaste: true, MCPTimeout: 30, AppMode: "dark", AppAccent: "blue",
+		TermType: "xterm-256color", RightClickPaste: true, CtrlCV: true, ServerCopy: true, MCPTimeout: 30, AppMode: "dark", AppAccent: "blue",
 		MonitorEvery: 3, MonitorItems: defaultMonitorItems, MonitorDisks: "root", MonitorWarn: 85}
 }
 

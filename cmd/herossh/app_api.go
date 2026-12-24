@@ -320,7 +320,7 @@ func (a *appAPI) Call(method string, raw json.RawMessage) (any, error) {
 		Items                                                                                      []appItem
 		Total                                                                                      int64
 		Files                                                                                      int
-		Sub, Failed                                                                                string
+		Sub, Failed, Text                                                                          string
 		Detail                                                                                     bool
 	}
 	if method != "saveSession" && method != "saveSettings" {
@@ -398,6 +398,8 @@ func (a *appAPI) Call(method string, raw json.RawMessage) (any, error) {
 	case "clipboard":
 		text, ok := readClipboard()
 		return map[string]any{"text": text, "ok": ok}, nil
+	case "clipboardSet":
+		return map[string]any{"ok": writeClipboard(p.Text)}, nil
 	case "openURL":
 		if !strings.HasPrefix(p.URL, "http://") && !strings.HasPrefix(p.URL, "https://") {
 			return nil, errors.New("only web links can be opened")

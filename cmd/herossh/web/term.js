@@ -89,7 +89,7 @@ function makeTab(s, title) {
     if (ev.ctrlKey || !S.settings.link_ctrl) rpc('openURL', {url}).catch(fail);
   }));
 
-  const t = {sid: s.id, title, term, fit, find, id: '', gen: 0, line: '', known: true, sugg: [], pick: 0, muted: false, out: '', sending: false};
+  const t = {sid: s.id, title, term, fit, find, id: '', gen: 0, line: '', known: true, sugg: [], pick: 0, muted: false, out: [], sending: false};
   const state = h('span', {class: 'tstate'}, 'Connecting');
   const dot = h('i', {class: 'dot'}), shell = h('span', {class: 'tshell'});
   const power = btn('Disconnect', async () => {
@@ -135,8 +135,15 @@ function makeTab(s, title) {
   term.attachCustomKeyEventHandler(ev => {
     if (ev.type !== 'keydown') return true;
     const ctrlShift = ev.ctrlKey && ev.shiftKey;
-    if (ctrlShift && ev.code === 'KeyC') { copyText(term.getSelection()); ev.preventDefault(); return false; }
-    if (ctrlShift && ev.code === 'KeyV') return false; // the browser pastes
+    // keys by their place on the keyboard, so that they work in every language layout
+    const ctrl = ev.ctrlKey && !ev.altKey && !ev.metaKey;
+    const easy = S.settings.ctrl_cv && !ev.shiftKey;
+    if (ctrl && ((ev.code === 'KeyC' && (ev.shiftKey || (easy && term.hasSelection()))) || (ev.code === 'Insert' && !ev.shiftKey))) {
+      copySelection(t); ev.preventDefault(); return false;
+    }
+    // left alone, the browser pastes by itself
+    if (ctrl && ev.code === 'KeyV' && (ev.shiftKey || easy)) return false;
+    if (ev.shiftKey && !ev.ctrlKey && !ev.altKey && ev.code === 'Insert') return false;
     if (ctrlShift && ev.code === 'KeyF') { openFind(); ev.preventDefault(); return false; }
     if (ctrlShift && ev.code === 'Space') { commandPicker(t); ev.preventDefault(); return false; }
     if (!pop.hidden && !ev.ctrlKey && !ev.altKey && !ev.shiftKey) {
@@ -145,13 +152,7 @@ function makeTab(s, title) {
     }
     return true;
   });
-  screen.addEventListener('mouseup', () => { if (S.settings.copy_on_select && term.hasSelection()) copyText(term.getSelection()); });
-  screen.addEventListener('contextmenu', async ev => {
-    ev.preventDefault();
-    if (S.settings.right_click_paste) return pasteInto(t);
-    menu(ev, [{label: 'Copy', icon: 'copy', disabled: !term.hasSelection(), run: () => copyText(term.getSelection())},
-      {label: 'Paste', icon: 'import', run: () => pasteInto(t)}]);
-  });
+  wireMouse(t);
   new ResizeObserver(() => fitTab(t)).observe(t.screen);
   return t;
 }
@@ -161,7 +162,67 @@ function fitTab(t) {
   try { t.fit.fit(); } catch { /* not open yet */ }
 }
 
-const copyText = text => text && navigator.clipboard.writeText(text).catch(() => toast('Could not copy.', true));
+function wireMouse(t) {
+  const {term, screen} = t;
+  // a full-screen program such as Codex or tmux can ask for the mouse; Shift takes it back
+  const taken = () => term.modes.mouseTrackingMode !== 'none';
+  screen.addEventListener('mousedown', ev => {
+    // the right button is ours (copy, paste or the menu): a program that has the mouse must not
+    // act on it as well, and seeing it would drop the selection
+    if (ev.button === 2) return ev.stopPropagation();
+    if (ev.button !== 0) return;
+    const forced = taken() && ev.shiftKey, hint = taken() && !ev.shiftKey && !t.hinted;
+    const x = ev.clientX, y = ev.clientY;
+    const move = e => {
+      if (!hint || t.hinted || Math.hypot(e.clientX - x, e.clientY - y) < 24) return;
+      t.hinted = true;
+      toast('This program is using the mouse. Hold Shift and drag to select and copy.');
+    };
+    // on the window: a drag often ends outside the terminal
+    window.addEventListener('mousemove', move, true);
+    window.addEventListener('mouseup', () => {
+      window.removeEventListener('mousemove', move, true);
+      // taken at once: such a program drops the selection as soon as the mouse moves again
+      setTimeout(() => { if ((forced || S.settings.copy_on_select) && term.hasSelection()) copyText(term.getSelection()); });
+    }, {capture: true, once: true});
+  }, true);
+  screen.addEventListener('contextmenu', ev => {
+    ev.preventDefault();
+    if (S.settings.right_click_paste) return term.hasSelection() ? copySelection(t) : pasteInto(t);
+    menu(ev, [{label: 'Copy', icon: 'copy', disabled: !term.hasSelection(), run: () => copySelection(t)},
+      {label: 'Paste', icon: 'import', run: () => pasteInto(t)},
+      {label: 'Select all', icon: 'list', run: () => term.selectAll()}]);
+  });
+  // OSC 52: how programs on the server copy. They may never read the clipboard.
+  term.parser.registerOscHandler(52, d => {
+    const b64 = d.slice(d.indexOf(';') + 1);
+    if (d.indexOf(';') < 0 || !b64 || b64 === '?' || b64.length > 2 << 20) return true;
+    if (!S.settings.server_copy || t !== activeTab || view !== 'term') return true;
+    try {
+      copyText(new TextDecoder().decode(Uint8Array.from(atob(b64), c => c.charCodeAt(0))), `${t.title} copied text to your clipboard.`);
+    } catch { /* not base64 */ }
+    return true;
+  });
+}
+
+// copyText puts text on the clipboard. On Windows the app does it itself, because the window's
+// own way can ask for permission or fail.
+async function copyText(text, said = 'Copied.') {
+  if (!text) return;
+  try {
+    const r = await rpc('clipboardSet', {text});
+    if (!r.ok) await navigator.clipboard.writeText(text);
+    toast(said);
+  } catch { toast('Could not copy.', true); }
+}
+
+// copySelection copies and lets the selection go, so that the next Ctrl+C stops the program.
+function copySelection(t) {
+  copyText(t.term.getSelection());
+  t.term.clearSelection();
+  t.term.focus();
+}
+
 async function pasteInto(t) {
   try {
     const r = await rpc('clipboard');
@@ -232,7 +293,7 @@ async function connectTab(t) {
   t.term.write(`\x1b[2mConnecting to ${s.host.replace(/[\x00-\x1f\x7f]/g, '')}...\x1b[0m\r\n`);
   const ended = why => {
     if (stale()) return;
-    t.id = ''; t.line = ''; hideSuggest(t);
+    t.id = ''; t.line = ''; t.out.length = 0; hideSuggest(t);
     t.term.write(`\x1b[0m\x1b[?1049l\x1b[?1000l\x1b[?1006l\x1b[?2004l\x1b[?25h\r\n\x1b[2m${why} Press Enter to connect again.\x1b[0m\r\n`);
     setState(t, 'Not connected');
     monitorReset(t);
@@ -264,13 +325,14 @@ async function connectTab(t) {
 
 async function sendKeys(t, data) {
   if (!t.id) return;
-  t.out = data instanceof Uint8Array ? data : (typeof t.out === 'string' ? t.out + data : data);
+  t.out.push(typeof data === 'string' ? new TextEncoder().encode(data) : data);
   if (t.sending) return;
   t.sending = true;
   while (t.out.length && t.id) {
-    const chunk = t.out;
-    t.out = '';
-    try { await post('/term/input?id=' + t.id, chunk); } catch { break; }
+    const all = new Uint8Array(await new Blob(t.out.splice(0)).arrayBuffer());
+    try { // in pieces: one request takes 1 MB, and a paste can be longer
+      for (let i = 0; i < all.length && t.id; i += 512 << 10) await post('/term/input?id=' + t.id, all.subarray(i, i + (512 << 10)));
+    } catch { break; }
   }
   t.sending = false;
 }
